@@ -114,11 +114,22 @@
   уходит в Linux-парсер и падает.
 - `--wf-tcp-out` / `--wf-udp-out` — окно перехвата. `--filter-tcp` /
   `--filter-udp` + `--filter-l7` выбирают поток внутри окна.
-- `--out-range=-dN` — data-пакеты до N; `-d10` — типовой для игр/voice.
+- `--in-range`/`--out-range` — in-profile фильтры по счётчикам conntrack для
+  последующих инстансов профиля. Формат `<mode>[N][(-|<)<mode>[N]]`
+  (`-` включает верхнюю границу, `<` — нет), например `-d10`, `-s1`,
+  `-n4`, `x`, `a`. Режимы: `a` always, `x` never, `n` номер пакета,
+  `d` номер data-пакета, `b` байтовая позиция переданных данных,
+  `s` относительный seq начала пакета, `p` относительный seq верхней
+  границы (s+payload length). Дефолты winws2: `--in-range=x`,
+  `--out-range=a`. `--out-range=-dN` — data-пакеты до N (`-d10` — типовой
+  для игр/voice), `--in-range=-s1` — только первый входящий пакет.
 - `--debug=@file` и `--debug=1` — рабочие режимы. Debug дорогой; для службы
   лучше файл. `--debug=1` не «ломает захват».
-- `--wf-tcp-empty` не нужен: SYN+ACK/FIN/RST ловятся автоматически; нужен
-  только для чистых ACK/window-экспериментов.
+- `--wf-tcp-empty=0` — дефолт winws2: пустые ACK не перехватываются, это
+  экономит ~50% CPU на скачивании, но ломает точность счётчика `n` (и любой
+  логики, которой нужны ACK). Нужен `--wf-tcp-empty=1`, если используем
+  `--out-range=-nN`/`--in-range=-nN` или zero-phase приёмы, которые смотрят
+  ACK; цена — заметно больше пакетов в Lua/WinDivert.
 - `--wf-udp-in=443` + hostlist-auto — только эксперимент для входящего QUIC,
   по умолчанию не включать.
 
@@ -215,12 +226,28 @@ C-side `--payload` по умолчанию = `all` (upstream manual). Но Lua-�
 
 ### 2.10 zapret1 → zapret2: wssize и порядок профилей
 
-- `--wssize 1:10` — синтаксис **zapret1** (Flowseal). В winws2 это Lua-действие:
-  `--lua-desync=wssize:wsize=1:scale=10` (scale переводится из zapret1 1:10;
-  официальный пример миграции использует `scale=6` для своей сети).
-  Параметр `wsize` — размер TCP-окна, `scale` — множитель окна, а не «первые N пакетов».
-- Порядок Lua-действий и `forced_cutoff` важны: wssize должен стоять перед
-  целевыми fake/multisplit, иначе окно уже не то.
+- `--wssize 1:6` — синтаксис **zapret1 ENGINE**, не Flowseal: в их
+  zapret1-батах 1.10.4 и pre-migration cdaf1b6^ — 0 вхождений
+  wssize/udplen/template/import/ipcache/send (эти приёмы они начали
+  использовать только после перехода на winws2):
+  `window_size[:scale_factor]`, где `scale_factor` — **значение TCP
+  window-scale option (сдвиг log2, 0..14), не множитель окна**. Проверено по
+  zapret1: `nfq/darkmagic.c` пишет `tcpopt[t++]=scale_factor`, т.е. байт
+  опции как есть. В winws2 это Lua-действие
+  `--lua-desync=wssize:wsize=1:scale=6`; `wsize_rewrite`
+  (zapret-lib.lua:1453-1475) ставит `tcp.th_win=wsize` и заменяет байт
+  scale-опции, **увеличение scale блокируется** (только уменьшение).
+  Типовые параметры upstream-мана 1.0.8: `wsize=1:scale=6`. Не «первые N пакетов».
+- `wssize` — zero-phase, самоотключается на первом пакете с data
+  (`forced_cutoff` может задать список payload'ов; `forced_cutoff=no` —
+  не отключаться); с hostlist применим только при `--ipcache-hostname`.
+  Порядок в профиле важен не сам по себе, а через in-profile фильтры
+  (`--in-range`/`--out-range` действуют на ПОСЛЕДУЮЩИЕ инстансы): типовой
+  паттерн Flowseal — `--in-range=-s1` → `wssize_compensate` →
+  `--in-range=x` → `wssize:wsize=1:scale=N` (компенсатору нужен первый
+  входящий SYN-ACK до отключения входящих). Wssize ставить до fake/multisplit,
+  чтобы окно уже было изменено на том же пакете (иначе первый CH уйдёт со
+  старым окном).
 - Первый совпавший профиль выигрывает, но при появлении L7/hostname lookup может
   измениться: попадание домена в общий hostlist не гарантирует, что сработает
   выделенный профиль. Для googlevideo проверять фактические фильтры профиля.
@@ -234,15 +261,17 @@ C-side `--payload` по умолчанию = `all` (upstream manual). Но Lua-�
 - **Ключевой замер:** один и тот же узел (178.66.83.78) мёртв по TCP/TLS, но
   отдаёт медиа по HTTP/3 (protocols={"h3":4}, remote_ip тот же, 1.2 МБ/15 с).
   То есть это блокировка транспорта TCP, а не сломанный узел кэша.
-- QUIC fake бюджет: baseline (без repeats) ≈ 5.25 МБ/25 с, repeats=4 ≈ 5.29 МБ/25 с
-  (без разницы), repeats=8 хуже (3.77 МБ, старт 671 мс).
-- `--lua-desync=udplen:increment=4` после fake на QUIC Initial **не ломает**
-  воспроизведение: повторный прогон с контролем дал 3.9 МБ/25 с, 480p (как и
-  контроль). Первый одиночный замер 0 байт был выбросом, а не эффектом.
+- QUIC fake бюджет (одиночные прогоны, НЕ вывод): baseline ≈ 5.25 МБ/25 с,
+  repeats=4 ≈ 5.29 МБ/25 с, repeats=8 3.77 МБ (старт 671 мс). При разбросе
+  ~50% (ниже) разница repeats=8 — в пределах шума, отдельного вывода нет.
+- `--lua-desync=udplen:increment=4` после fake на QUIC Initial не сломал
+  воспроизведение (один контрольный повтор 3.9 МБ/25 с, 480p); первый
+  одиночный замер 0 байт был выбросом. Для утверждения нужен A/B с медианой.
 - **Разброс между идентичными прогонами большой:** один и тот же baseline дал
   5.26 МБ и 3.83 МБ за 25 с (goodput 1.68 vs 1.22 Мбит/с). Одиночный прогон
-  ничего не доказывает; для A/B нужны 2–3 повтора и медиана.**
-- Синтаксис winws2, принятый движком 1.0.7/1.0.8 (старт без ошибок):
+  ничего не доказывает; для A/B нужны минимум 3 прогона и медиана.
+- Синтаксис winws2, принятый dry-run 1.0.7/1.0.8 (и проходящий полные args
+  `--intercept=0` на 1.0.8 при наличии stock lua):
   `--lua-desync=wssize:wsize=1:scale=10`;
   `tls_client_hello_clone:blob=session_tls:fallback=google_tls` +
   `fake:blob=session_tls:tls_mod=rnd,dupsid` + `multisplit:pos=1,midsld`.
@@ -253,15 +282,34 @@ C-side `--payload` по умолчанию = `all` (upstream manual). Но Lua-�
   3.92 МБ/1.26. Различий нет; все прогоны — 480p. Значит базовая QUIC-стратегия
   уже достаточна, а «улучшения» из сообщества на этой сети ничего не дают.
 - Для замеров в CLI добавлен `--repeat N` (медиана + min/max по медиа-байтам).
-- **Блобы и repeats (2026-11-26, по 3 прогона):** на QUIC-пути разницы между
-  блобами нет; `fake` вообще не обязателен — вариант «без fake» дал те же
-  3.5–3.6 МБ/20 с и 480p. Провалы без `repeats` (3 нуля подряд) **не
-  воспроизвелись** при повторе — это был флак, а не эффект блоба. Разброс
-  медиа-байт между идентичными прогонами 3.5–5.2 МБ (~50%), поэтому одиночный
-  A/B ничего не решает, нужна медиана минимум из 3.
-- Предварительный вывод (не утверждение): в zapret2 на живом QUIC-пути
-  сила блоба/повторов не проявляется; проверять их влияние нужно там, где DPI
-  реально режет (TCP), а не на транспорте, который и так проходит.
+- **Блобы и repeats на QUIC (2026-11-26, по 3 прогона, ВСЕ плечи с fake):**
+  разницы по скорости между блобами нет; провалы без `repeats` (3 нуля
+  подряд) **не воспроизвелись** при повторе — это был флак, а не эффект блоба.
+  Разброс медиа-байт между идентичными прогонами 3.5–5.2 МБ (~50%), поэтому
+  одиночный A/B ничего не решает, нужна медиана минимум из 3.
+- **QUIC: fake ОБЯЗАТЕЛЕН на SNI-блоке (2026-11-29, raw-probe, 20 проб/плечо,
+  служба остановлена на ручные conf):** native (без обхода) 0/20 ServerHello
+  на GGC 178.66.83.78 с видео-SNI
+  rr3---sn-gvnuxaxjvh-axqd.googlevideo.com; штатный conf `presets/default.txt`
+  (один QUIC-профиль, `fake:blob=quic_google`, 1 fake, без repeats) —
+  **20/20, медиана 804 мс**; fake repeats=6 — 20/20, 806 мс; Flowseal-like
+  стэк (2 блоба 3+1, send ip_id=zero, udplen increment=32:min=1200:max=1300) —
+  20/20, 805 мс; udplen alone — 20/20, 807 мс; send alone — 20/20, 809 мс.
+  Контроль: тот же IP с SNI `www.google.com` проходит нативно → блок
+  SNI-based на стадии QUIC Initial, и fake переводит его в pass. Старый вывод
+  «fake не обязателен» **ОШИБОЧЕН** из-за конфаунда: «без-fake» конфиг убирал
+  fake только из отдельного googlevideo-профиля, а generic QUIC-профили
+  оставались с `fake:blob=quic_google`.
+- **Метод (кандидат в tooling, в репо пока не добавлять):** raw QUIC Initial
+  probe — `probe_net.quic_probe(ip, 443, sni)`, 20 проб/плечо, сравнение
+  native vs current-conf на ОДНОМ IP/SNI; ловит SNI-based блок на стадии QUIC
+  Initial без расходования видеотрафика и длинного A/B. После замеров служба
+  возвращена в Running; ручные conf — scratch (`logs/A_base.conf` и т.п.).
+- Предварительный вывод (не утверждение): на живом QUIC-пути скорость не
+  зависит от блоба/повторов, но **сам fake может быть обязательным для
+  прохождения** QUIC Initial (см. raw-probe выше); A/B добавок (repeats/
+  udplen/send/2-й блоб) на этой сети ничего не даёт. Проверять силу
+  блоба/повторов нужно там, где DPI реально режет.
 - **Блобы на рабочем TCP-обходе (2026-11-26):** взяли реальный service_run.conf
   и заменили ТОЛЬКО файл блоба `google_tls` (остальное байт-в-байт). 8 TLS-попыток
   к `youtube.com/generate_204` на каждый блоб: google 8/8 (0.18 с), 4pda 8/8
@@ -277,6 +325,115 @@ C-side `--payload` по умолчанию = `all` (upstream manual). Но Lua-�
   медиана 0.16–0.18 с. На этом классе/таргете репиты не нужны; их ценность —
   страховка от вероятностного блока, которую нельзя измерить на стабильном
   таргете. Уменьшение репитов даёт экономию флуда без потери прохождения здесь.
+- **Гигиена измерений (T7, 2026-11):** один и тот же конфиг даёт ~50% разброса
+  медиа-байт между прогонами (3.5–5.2 МБ за 20–25 с). Поэтому: одиночный
+  прогон ничего не доказывает — для A/B минимум 3 прогона и медиана;
+  прерванный/упавший прогон = **INCONCLUSIVE** (не «0 байт» и не эффект);
+  MDE (minimum detectable effect) не измерен — наблюдаемого разброса хватает
+  лишь на грубое различие порядка 2×, меньшие эффекты требуют расчёта
+  мощности и большего N; минимальный конфиг не воспроизводит службу — для
+  A/B брать реальный conf и менять один параметр.
+
+### 2.12 winws2 1.0.8: проверенные приёмы Flowseal post-migration (2026-11-29)
+
+Контекст: Flowseal перешёл с zapret1 (winws.exe) на zapret2 (winws2.exe); их
+свежие .bat (origin/main, 2026-11-27) используют template/import, send,
+udplen min/max, новые pos-маркеры, tls_mod=...:sni=..., --wf-tcp-empty /
+--ipcache-hostname, inline-hex блоб zero4 и собственные Lua-модули
+(wssize-compensate/quic-upgrade/blobs). Проверено оффлайн на bin/winws2.exe
+v1.0.8 (93fbe9af…): --dry-run + --intercept=0 на полных args, manual.en.md +
+changes.txt upstream v1.0.8, stock-lua (хэши файлов lua/ равны upstream
+v1.0.8). Захват не запускался.
+
+Важно: это **НЕ новинки 1.0.8**. `send` (включая `delay`) есть уже в
+zapret2 1.0 (в 1.0.5 stock-lua — точно); `--template` — с v0.4; свободный
+`--import` — с v0.9.0; `ipcache-hostname` и DNS-кэш — к v0.8.2; `udplen`
+`min`/`max` и маркеры (`midsld/endsld/sniext/extlen`) — в stock-lua 1.0.5.
+Flowseal начал использовать эти приёмы только ПОСЛЕ миграции на winws2: в их
+zapret1-батах 1.10.4 и pre-migration `cdaf1b6^` — 0 вхождений
+wssize/udplen/template/import/ipcache/send. `wssize-compensate.lua` и
+`quic-upgrade.lua` — их собственные файлы: upstream v1.0.8 `lua/` содержит
+только stock `zapret-{lib,antidpi,auto,obfs,pcap,tests}.lua`.
+
+- **Приёмка:** все 11 наших пресетов — dry-run rc=0; адаптированный
+  Flowseal-style conf (2 шаблона + 8 профилей, 16 lua-инстансов) — dry-run
+  rc=0 и --intercept=0 rc=0, т.е. резолвятся и custom-функции
+  wssize_compensate, quic_upgrade, send, udplen, fake/multisplit/
+  multidisorder. tools/args_golden.py compare — OK. Макс. WinDivert-фильтр
+  наших пресетов на 1.0.8: 2026 B (auto), запас к лимиту 16K ≈ ×8.
+- **--template/--import** (manual §Profile templates): шаблон — тоже профиль,
+  но в рабочий список не входит; --import=<name> копирует настройки шаблона
+  (list-параметры — hostlist/ipset/filter-* — добавляются к списку профиля;
+  простые параметры, заданные после импорта, перекрывают импорт). Имя/номер
+  шаблона не копируются; импорт только после объявления шаблона (иначе
+  template '<name>' not found). Запрет: "autohostlist replacement is not
+  supported" — шаблон с --hostlist-auto нельзя импортировать в профиль, где
+  уже есть свой autohostlist. Одинаковый list-файл, пришедший через импорт,
+  не даёт duplicate-ошибку; явный дубль того же файла в одном профиле
+  по-прежнему фатален в 1.0.8 (проверено). Debug-лог показывает, как
+  exclude-списки шаблонов попадают в активные профили.
+- **send** (manual §send): отправляет КОПИЮ текущего dissect с модификациями
+  (fooling/ip_id/ipfrag/reconstruct/rawsend) и отдаёт VERDICT_PASS — оригинал
+  не отменяется. delay=<msec> — отложенная отправка через timer (очередь
+  delayed-пакетов ограничена 64, 1.0.3+). repeats — из standard rawsend
+  (идентичные повторы; ip_id не меняется, кроме ip_id=zero на Windows).
+  dir=in|out|any (дефолт out). Проверено: send:repeats=1:dir=out:ip_id=zero —
+  dry-run + intercept=0 rc=0.
+- **udplen min/max** (manual §udplen): это ФИЛЬТРЫ, не клэмпы: min — не
+  трогать пакеты с L4 payload меньше min; max — больше max; иначе increment
+  (+ растянуть, − обрезать), pattern=<blob> (напр. zero4), pattern_offset;
+  дефолт payload=known; при превышении MTU Windows молча не отправит
+  (Linux — ошибка). --blob=zero4:0x00000000 = 4 нулевых байта (hex-блоб;
+  нечётная длина -> invalid hex string; имя — Lua identifier, иначе
+  bad identifier).
+- **Позиции (markers)** manual §Markers: 1, -1, host, endhost, sld (старт
+  second-level domain), endsld, midsld, sniext, extlen, method, ±N (sld+3,
+  midsld-1, endhost-1). Проверено на реальном CH: все маркеры из набора
+  host,endhost,sld,endsld,midsld,sld+3,endhost-1,midsld-1,1,-10,sniext,
+  sniext+1,extlen резолвятся; неизвестный маркер даёт runtime-ошибку
+  "bad marker list" (dry-run значения не проверяет). pos=sld,sld+3,endhost-1
+  и pos=1,midsld-1 приняты движком (multisplit/fakedsplit/multidisorder).
+- **tls_mod=...:sni=...** (manual §tls_mod): mods rnd,dupsid,rndsni,sni=,
+  padencap; sni=domain заменяет SNI (проверено оффлайн: SNI заменён на
+  example.org). %var/#var-подстановки — C-side (до lua).
+- **in/out-range:** см. §2 args — -s1, -n4, x, a; для точного n нужен
+  --wf-tcp-empty=1 (см. manual caution), иначе счётчик не учитывает пустые ACK.
+- **--wf-tcp-empty=1 / --ipcache-hostname=1:** ipcache-hostname — по ману
+  ЭКСПЕРИМЕНТАЛЬНАЯ (домены не 1:1 к IP, кэш перезаписывается, lifetime
+  default 2 ч); для DNS-извлечения дополнительно --wf-udp-in=53 +
+  --wf-filter-lan=0 (+ --wf-filter-loopback=0 при DNS на localhost); 1.0.8
+  фиксит autohostlist с ipcache-hostname. Zero-phase (wssize/syndata) с
+  hostlist'ами работает только при включённом ipcache-hostname.
+- **Встроенные блобы:** движок резервирует имена fake_default_tls (680 B),
+  fake_default_http (263 B), fake_default_quic (620 B) — доступны без --blob;
+  попытка объявить --blob=fake_default_tls:... даёт duplicate blob name.
+  Есть и в 1.0.7.
+- **Flowseal-модули (не stock):** lua/blobs.lua (io.open-загрузчик),
+  lua/wssize-compensate.lua (wssize_compensate — компенсирует уменьшение
+  window-scale: на SYN запоминает shift, после cutoff восстанавливает th_win),
+  lua/quic-upgrade.lua (quic_upgrade — на QUIC v1 Initial отправляет копию с
+  v2 long header и padding до 1200 B через rawsend_payload_segmented). На
+  stock 1.0.8 lib/antidpi они грузятся (--intercept=0 rc=0), нужные API/
+  константы есть (find_tcp_option, TCP_KIND_SCALE, bitand, u32add); sandbox
+  1.0.8: io.open/os.getenv ещё работают, os.execute вырезан. Runtime-
+  поведение (fake/upgrade/compensate на пакетах) не проверялось — нужен
+  живой стенд.
+- **Валидация:** --dry-run НЕ проверяет Lua/correctness (мануал); полные args
+  с --intercept=0 ловят загрузку Lua и несуществующие функции
+  ("desync function 'no_such_function' does not exist", rc=87). Наш
+  validate_lua сейчас передаёт только lua/blob-токены, поэтому имена
+  desync-функций не проверяются — кандидат на усиление (без захвата).
+- **1.0.8 новое, релевантное:** warn-only "WARNING ! Profile N (noname) has
+  empty filter. Everything after this profile is unreachable." (пустой
+  профиль в середине = ошибка конфига, rc=0); templates копируют
+  filter_mark/filter_ssid_neg (nfqws2/Windows ssid), autohostlist+ipcache
+  фикс, port-stripped hostname для redirect, sandbox "disable more syscalls",
+  zero UDP checksum запрещён. Наши пресеты предупреждений не дают;
+  args_golden зелёный.
+- **Не копировать вслепую:** Flowseal-конфиги рассчитаны на их bin/,
+  lua/blobs.lua и набор блобов; наш launcher сам объявляет блобы абсолютными
+  --blob name:@path. Вендорить их lua-модули можно только отдельным решением
+  и с живым A/B.
 
 ## 3. Пресеты
 

@@ -58,13 +58,18 @@
 8. **T15 P2:** CI: `api_smoke` может поднять crash-recovery (службу) при журнале; сьют зелёный при пустом PUBKEY — добавлен тест `test_pubkey_is_configured`; golden не покрывает games/ipset-ветки.
 9. **T9 P2 ✅:** GameFilter расширяет противоположное окно захвата (TCP-режим добавляет UDP 1024-65535 и наоборот); конфиг без валидации типов (AttributeError на `fake_blob` int); `fake_blob` no-op на `fake-disorder`; `--wf-save` молча обрезает >~160 порт-элементов (не регресс, 1.0.5–1.0.7).
 
-## 4. Новое в zapret2 1.0.6/1.0.7 — применимость
+## 4. Новое в zapret2 1.0.6–1.0.8 — применимость
 
-- **Дубли одного list-файла в профиле запрещены (1.0.7).** Наши релизные конфиги чисты (проверено матрицей 79 кейсов + статический разбор); риск только у `custom`-пресета → `validate_args` теперь fail-closed и даёт текст «failed to register hostlist». Опция: preflight-валидация дублей с понятным сообщением (бэклог, низкий приоритет).
-- **`--wf-priority` (1.0.7).** Принят движком 1.0.7, на 1.0.5/1.0.6 — «unknown option». По умолчанию не нужен; сосуществование с другими DPI-тулзами не решает. Кандидат: экспертный тоггл 0.11+ (не включать по умолчанию).
+- **Дубли одного list-файла в профиле запрещены (1.0.7, сохраняется в 1.0.8).** Наши релизные конфиги чисты (матрица 21 кейс на 1.0.8 + `args_golden` OK); явный дубль того же файла в одном профиле → rc=1 «failed to register hostlist/ipset»; одинаковый файл в РАЗНЫХ профилях и через template-import — допустим. `validate_args` теперь fail-closed и даёт текст ошибки.
+- **`--wf-priority` (1.0.7).** Принят 1.0.7/1.0.8; на 1.0.5/1.0.6 — «unknown option». По умолчанию не нужен; кандидат: экспертный тоггл 0.11+ (не включать по умолчанию).
 - **`!`-исключения в hostlist (1.0.7).** Движок принимает; наша валидация (`list_health._DOMAIN_RE`, редактор UI) строку с `!` отвергает. Кандидат-фича: поддержать `!domain` в user-списках + coverage/дедуп aware.
-- **16K лимит WinDivert-фильтра.** Запас ×7.5 (сейчас ≤2176 B). Кандидат: предупреждение в диагностике для custom-пресетов, не блокировать.
-- **QUIC tb-dissection / очистка `dis` при неудачном TLS-диссекте (1.0.6).** Уже в движке 1.0.7; наш `zapret-custom.lua` не вызывает `tls_dissect*` и не полагается на частичный `dis` — влияния нет.
+- **16K лимит WinDivert-фильтра (1.0.7).** На 1.0.8 замер: максимум по 11 пресетам 2026 B (`auto`), запас ≈ ×8. Кандидат: предупреждение в диагностике для custom-пресетов, не блокировать.
+- **Templates/import (было раньше; Flowseal использует после миграции).** Семантика и риски проверены на 1.0.8 — `ENGINEERING_NOTES` §2.12. Шаблон не попадает в рабочий список; `--import` копирует настройки (list-параметры добавляются); autohostlist-replacement запрещён; импорт только после объявления шаблона.
+- **`send` / `udplen:min,max` / `tls_mod=...:sni=...` / pos-маркеры `sld,sld+3,endhost-1,midsld-1` / inline-hex блоб `zero4:0x00000000` / `--wf-tcp-empty`+`--ipcache-hostname` (НЕ новинки 1.0.8 — были в zapret2 раньше; см. ENGINEERING_NOTES §2.12).** Приняты 1.0.8 (dry-run + `--intercept=0` на полных args зелёные); семантика — `ENGINEERING_NOTES` §2.12. `ipcache-hostname` — экспериментальная (мануал), для DNS-кэша нужны `--wf-udp-in=53`+`--wf-filter-lan=0`; 1.0.8 фиксит autohostlist+ipcache.
+- **Встроенные блобы (1.0.7/1.0.8).** `fake_default_tls/http/quic` зарезервированы движком (доступны без `--blob`); объявлять их через `--blob=` нельзя («duplicate blob name»). Учесть в UI выбора fake_blob.
+- **Flowseal custom-lua (`wssize-compensate`, `quic-upgrade`, `blobs.lua`).** Не stock; на stock 1.0.8 грузятся и символы резолвятся (`--intercept=0` rc=0); sandbox 1.0.8: `io.open`/`os.getenv` работают, `os.execute` вырезан. Runtime не проверен; вендорить только отдельным решением и с живым A/B.
+- **1.0.8 прочее.** Warn-only для пустого профиля («...Everything after this profile is unreachable», rc=0 — `validate_args` это не ловит); full-args `--intercept=0` ловит несуществующие lua-desync функции («desync function 'x' does not exist», rc=87), а `validate_lua` сейчас передаёт только lua/blob-токены → не ловит (кандидат на усиление); templates копируют `filter_mark`/`filter_ssid_neg` (nfqws2/Windows ssid); autohostlist+ipcache фикс; port-stripped hostname для redirect; sandbox «disable more syscalls»; zero UDP checksum запрещён.
+- **QUIC tb-dissection / очистка `dis` при неудачном TLS-диссекте (1.0.6).** Наш `zapret-custom.lua` не вызывает `tls_dissect*` и не полагается на частичный `dis` — влияния нет (проверено и на 1.0.8).
 - **`?`/`#` как конец домена в URL (1.0.6), winsize-scale clamp.** В нашем коде зависящих мест не найдено.
 - **blockcheck2 / init.d / zapret-obfs cgnat.** Не наш сценарий (Windows GUI, без Linux-инструментов/obfs-сервера).
 

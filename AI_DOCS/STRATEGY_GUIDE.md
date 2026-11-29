@@ -1,6 +1,6 @@
 # Strategy Guide — как искать и тестировать обход DPI
 
-> Обновлено 2026-10-24. Основные правила — `AGENTS.md`; источники данных,
+> Обновлено 2026-11-29. Основные правила — `AGENTS.md`; источники данных,
 > исторические испытания и решение «не переоткрывать» —
 > `ENGINEERING_NOTES.md`.
 
@@ -16,7 +16,9 @@
   QUIC — `quic_initial`, Discord voice — `discord_ip_discovery`;
   unknown UDP — `:payload=all` в конкретной lua-desync.
 - **`repeats`:** Discord 8, YouTube 6, General TCP 8, QUIC без повторов.
-  Не увеличивать «на всякий случай».
+  Не увеличивать «на всякий случай». Это исторические ориентиры, а не A/B
+  под шум: при разбросе ~50% между прогонами для A/B нужна медиана минимум
+  из 3 (`ENGINEERING_NOTES.md` §2.11).
 - **`nodrop` на SNI-блоках ломает цель:** оригинал идёт за фейком, DPI
   видит оба. Discord-блоки — в drop-режиме.
 - **`tcp_ts` — только на fake;** на multisplit запрещён (PAWS).
@@ -62,20 +64,32 @@ curl.exe -4 -s -m 8 -H "User-Agent: Mozilla/5.0" -o NUL -w "%{http_code}" https:
 ```
 --wf-tcp-out PORT,...      перехват TCP
 --wf-udp-out PORT,...      перехват UDP
+--wf-tcp-empty=1           перехват пустых ACK (нужно для точного -nN)
+--ipcache-hostname=1       IP→hostname кэш (эксперим.; для hostlist+zero-phase)
 --lua-init @file.lua       загрузка Lua (только форма =)
---blob NAME:@path          блоб (имя не с цифры)
+--blob NAME:@path | 0xHEX  блоб из файла или inline-hex (NAME — Lua identifier;
+                           fake_default_tls/http/quic — встроенные, не объявлять)
+--template[=NAME]          профиль-шаблон (не попадает в рабочий список)
+--import=NAME              скопировать настройки шаблона в текущий профиль
 --new                      новый профиль
---filter-tcp / -udp PORT   фильтр портов
+--filter-tcp / -udp PORT   фильтр портов (list-параметр: при import добавляется)
 --filter-l7 PROTO          L7-протокол
---hostlist=file            include
+--hostlist=file            include (несколько файлов объединяются)
 --hostlist-exclude         exclude
---out-range=-dN            ограничение исходящих
---payload=TYPE             тип пакета
+--out-range=<mode>...      счётчик-фильтр исходящих: -dN, -sN, -nN, x, a
+--in-range=<mode>...       счётчик-фильтр входящих (дефолт x)
+--payload=TYPE             тип пакета (дефолт C-side: all; Lua: known)
 ```
 
-Lua-desync функции: `fake`, `multisplit`, `multidisorder`, `fakedsplit`.
-Параметры: `blob`, `tcp_ts` (только fake), `pos` (zero-based), `seqovl`,
-`nodrop` (не на SNI), `repeats`.
+Lua-desync функции: `fake`, `multisplit`, `multidisorder`, `fakedsplit`,
+`send` (копия dissect + PASS; `delay=`), `udplen` (`increment`;
+`min`/`max` — фильтры длины L4 payload, не клэмпы; `pattern`),
+`wssize` (`wsize`; `scale` — TCP window-scale опция, только уменьшение;
+`forced_cutoff`), `tls_client_hello_clone`.
+Параметры: `blob`, `tcp_ts` (только fake), `pos` (zero-based; маркеры `1`,
+`host`, `endhost`, `sld`, `endsld`, `midsld`, `sniext`, `extlen`, ±N),
+`seqovl`, `nodrop` (не на SNI), `repeats`, `tls_mod` (`rnd,dupsid,rndsni,
+sni=domain,padencap`). Проверка на 1.0.8 и детали — `ENGINEERING_NOTES.md` §2.12.
 
 ## Что такое фейк
 
