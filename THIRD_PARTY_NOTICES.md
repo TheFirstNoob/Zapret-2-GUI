@@ -46,7 +46,7 @@ SOFTWARE.
 - Лицензия: на выбор LGPL v3 или GPL v2 (двойное лицензирование)
 - Что поставляется: `bin/WinDivert.dll`, `bin/WinDivert64.sys`
 
-## Flowseal/zapret-discord-youtube — Zapret 1
+## Flowseal/zapret-discord-youtube
 
 - Источник: https://github.com/Flowseal/zapret-discord-youtube
 - Лицензия: MIT (Copyright (c) 2016-2026 bol-van, 2024-2026 Flowseal)
@@ -54,7 +54,9 @@ SOFTWARE.
   (установка/удаление службы), синхронизация `hosts.txt`, пресеты для
   сравнения в тестах, бинарные блобы из `blobs/` — `ACTIVE_DISCORD_UDP.bin`,
   `ACTIVE_GAME_UDP.bin`, `stun2.bin` (образцы UDP-пакетов для fake-режима).
-  Спасибо автору.
+- Для тестовых пресетов YouTube WS: [`wssize-compensate.lua`](lua/wssize-compensate.lua),
+  [исходник Flowseal](https://github.com/Flowseal/zapret-discord-youtube/blob/d6d629e319a1fef72f6c92226b21e85e56d178bc/lua/wssize-compensate.lua).
+  Текст MIT сохранён в заголовке Lua-файла.
 
 ## Runnin4ik/dpi-detector — данные ASN/DPI-проб
 
