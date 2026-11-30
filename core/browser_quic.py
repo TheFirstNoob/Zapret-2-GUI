@@ -105,10 +105,11 @@ def order_with_default(items: list[dict], default_key: Optional[str]) -> list[di
 def find_installed() -> list[dict]:
     out = []
     for b in BROWSERS:
-        exe = _first_existing(b["exe"])
-        if not exe:
+        if not _first_existing(b["exe"]):
             continue
-        out.append({"key": b["key"], "name": b["name"], "exe": str(exe),
+        # exe наружу не отдаём: UI нужны только имя/флаги/состояние,
+        # а путь к браузеру — лишняя поверхность API.
+        out.append({"key": b["key"], "name": b["name"],
                     "flags": b["flags"],
                     "flag_state": read_flag_state(b["local_state"])})
     return order_with_default(out, read_default_browser_key())
