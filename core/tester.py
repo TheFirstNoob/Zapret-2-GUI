@@ -100,7 +100,8 @@ class Zapret2Tester:
     def _run_profile(self, profile_name: str, ipset_catchall: bool = False,
                      fake_blob: str = "", discord_alt: bool = False,
                      ipset_include_file: Optional[Path] = None,
-                     preset_path: Optional[Path] = None) -> bool:
+                     preset_path: Optional[Path] = None,
+                     youtube_ws_segment: bool = False) -> bool:
         exe_path = self.bin_dir / "winws2.exe"
         if not exe_path.exists():
             exe_path = self.root_dir / "winws2.exe"
@@ -120,7 +121,8 @@ class Zapret2Tester:
         args = build_args_from_preset(self.root_dir, self.lua_dir, self.blobs_dir, preset,
                                       ipset_catchall=ipset_catchall, fake_blob=fake_blob,
                                       discord_alt=discord_alt,
-                                      ipset_include_file=ipset_include_file)
+                                      ipset_include_file=ipset_include_file,
+                                      youtube_ws_segment=youtube_ws_segment)
         # ts-fooling-стратегии требуют включённых timestamps в ОС: без этого
         # тест ложно валится, если служба ни разу не запускалась (кэш внутри).
         try:
@@ -169,7 +171,7 @@ class Zapret2Tester:
         (одинаковая батарея). Имя параметра - историческое (аудит 2026-10)."""
         return list(TEST_HOSTS)
 
-    def _setup_profile(self, profile: str, progress_cb, _logged_progress, ipset_catchall: bool = False, discord_alt: bool = False, ipset_include_file: Optional[Path] = None) -> tuple[str, str, str, float]:
+    def _setup_profile(self, profile: str, progress_cb, _logged_progress, ipset_catchall: bool = False, discord_alt: bool = False, ipset_include_file: Optional[Path] = None, youtube_ws_segment: bool = False) -> tuple[str, str, str, float]:
         """Запустить winws2 для пресета, измерить RTT, пробить хоп ТСПУ.
         Возвращает (profile_name, provider_hop, provider_ip, timeout);
         при сбое запуска - raise _TestAbort с результатом-ошибкой."""
@@ -186,7 +188,8 @@ class Zapret2Tester:
         _logged_progress(5, f"[{profile_name}] запуск winws2...")
         if not self._run_profile(profile_name, ipset_catchall,
                                  discord_alt=discord_alt,
-                                 ipset_include_file=ipset_include_file):
+                                 ipset_include_file=ipset_include_file,
+                                 youtube_ws_segment=youtube_ws_segment):
             # диагностика «у друга не запускается»: точные пути и реальный
             # stderr - и в лог сессии, и в текст ошибки для UI (F3 2026-11-15).
             sink = ""
@@ -287,6 +290,7 @@ class Zapret2Tester:
         result_cb: Optional[Callable[[TestResult], None]] = None,
         ipset_catchall: bool = False,
         discord_alt: bool = False,
+        youtube_ws_segment: bool = False,
     ) -> ProfileTestResult:
         self._ensure_winws2_dead()
 
@@ -307,7 +311,7 @@ class Zapret2Tester:
                                         error=_foreign)]))
             profile_name, provider_hop, provider_ip, _ = self._setup_profile(
                 profile, progress_cb, _logged_progress, ipset_catchall,
-                discord_alt=discord_alt)
+                discord_alt=discord_alt, youtube_ws_segment=youtube_ws_segment)
         except _TestAbort as e:
             # Диагностика «не запускается у пользователя»: причина аборт
             # пишется в test_session.log (попадает в ZIP-отчёт)
@@ -425,7 +429,8 @@ class Zapret2Tester:
                 mode2 = "IP-обход ВКЛ" if not ipset_mode else "IP-обход ВЫКЛ"
                 progress_cb(30, f"A/B-прогон: {mode2}...")
                 self._ensure_winws2_dead()
-                if self._run_profile(profile_name, ipset_catchall=not ipset_mode)                         and self._any_winws2_running():
+                if self._run_profile(profile_name, ipset_catchall=not ipset_mode,
+                                     youtube_ws_segment=youtube_ws_segment)                         and self._any_winws2_running():
                     result.ab_done = True
                     battery2 = self._run_domain_tests(CDN_HOSTS, concurrency=15,
                                                       http_only=True, result_cb=result_cb)

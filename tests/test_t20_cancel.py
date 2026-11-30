@@ -174,7 +174,8 @@ def test_sweep_cancel_keeps_partial_profile(monkeypatch):
                                      net_total=1, network_rate=100.0)
 
         def test_profile(self, profile, progress_cb, tier="critical",
-                         result_cb=None, ipset_catchall=False, discord_alt=False):
+                         result_cb=None, ipset_catchall=False, discord_alt=False,
+                         youtube_ws_segment=False):
             if profile == "default":
                 return ProfileTestResult(
                     profile_name=profile,

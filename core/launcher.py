@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import tempfile
 import time
@@ -203,7 +204,88 @@ _LUA_ERROR_MARKERS = (
     "attempt to",
     "stack traceback",
     "bad argument",
+    "desync function",
+    "does not exist",
 )
+
+
+def _first_lua_error(output: str) -> str:
+    """Первая строка с Lua-ошибкой (независимо от rc WinDivert)."""
+    for line in output.splitlines():
+        stripped = line.strip()
+        if any(marker in stripped for marker in _LUA_ERROR_MARKERS):
+            return stripped
+    return ""
+
+
+_LUA_FUNC_RE = re.compile(
+    r"(?:\bfunction\s+([A-Za-z_]\w*)\s*\(|"
+    r"\b([A-Za-z_]\w*)\s*=\s*function\b)")
+
+
+def _lua_init_paths(args: list[str], cwd: Optional[Path]) -> list[Path]:
+    """Пути из --lua-init (обе формы: =@path и отдельный @path)."""
+    out: list[Path] = []
+    i = 0
+    while i < len(args):
+        t = args[i]
+        val = ""
+        if t.startswith("--lua-init="):
+            val = t.split("=", 1)[1]
+        elif t == "--lua-init" and i + 1 < len(args):
+            val = args[i + 1]
+            i += 1
+        if val:
+            raw = val[1:] if val.startswith("@") else val
+            p = Path(raw)
+            if not p.is_absolute() and cwd is not None:
+                p = Path(cwd) / p
+            out.append(p)
+        i += 1
+    return out
+
+
+def _defined_lua_functions(args: list[str], cwd: Optional[Path]) -> Optional[set[str]]:
+    """Имена desync-функций из lua-init файлов; None если не удалось прочитать."""
+    files = _lua_init_paths(args, cwd)
+    if not files:
+        return None
+    names: set[str] = set()
+    for p in files:
+        try:
+            text = p.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            return None
+        for m in _LUA_FUNC_RE.finditer(text):
+            names.add(m.group(1) or m.group(2))
+    return names
+
+
+def _validate_desync_names(args: list[str], cwd: Optional[Path]) -> tuple[bool, str]:
+    """Статическая проверка имён --lua-desync по объявлениям в lua-init.
+
+    Ловит опечатку в собственном Lua до запуска движка. Если lua-init пути
+    не читаются или имя объявлено динамически (не через function/assignment),
+    проверка не блокирует запуск — это fail-open только для неизвестного
+    формата, а не для отсутствующего объявления в читаемом файле.
+    """
+    requested = []
+    for t in args:
+        if t.startswith("--lua-desync="):
+            name = t.split("=", 1)[1].split(":", 1)[0]
+            if name:
+                requested.append(name)
+    if not requested:
+        return True, ""
+    defined = _defined_lua_functions(args, cwd)
+    if defined is None:
+        return True, ""
+    missing = [n for n in requested if n not in defined]
+    if missing:
+        return False, ("неизвестная функция --lua-desync: "
+                       + ", ".join(sorted(set(missing))[:3])
+                       + " (нет объявления в lua-init)")
+    return True, ""
 
 
 def validate_lua(exe_path: Path, args: list[str], cwd: Optional[Path] = None, timeout: float = 10.0) -> tuple[bool, str]:
@@ -211,11 +293,16 @@ def validate_lua(exe_path: Path, args: list[str], cwd: Optional[Path] = None, ti
 
     --dry-run НЕ инициализирует Lua, поэтому опечатка в кастомном lua-файле
     (например, zapret-custom.lua) проходит её и валит winws2 при реальном
-    запуске.  --intercept=0 загружает и компилирует lua-init-файлы и выходит
-    без захвата.  Передаются только lua/blob-токены - без фильтров.  Важно:
+    запуске.  Здесь же статически проверяются имена --lua-desync по
+    объявлениям в lua-init.  --intercept=0 загружает и компилирует
+    lua-init-файлы и выходит без захвата.  Передаются только lua/blob-токены -
+    без фильтров.  Важно:
     winws2 1.0.7 всё равно инициализирует WinDivert до Lua, поэтому это не
     «не трогает драйвер»: возможен конфликт/ошибка при занятом драйвере.
     """
+    ok_names, err_names = _validate_desync_names(args, cwd)
+    if not ok_names:
+        return False, err_names
     # Собираем полный набор lua/blob-токенов ВМЕСТЕ со значениями: значения
     # у --blob/--lua-init/--lua-gc идут отдельной строкой пресета, и раньше
     # проверка передавала только флаг - валидация blobs была fail-open
@@ -255,6 +342,7 @@ def validate_lua(exe_path: Path, args: list[str], cwd: Optional[Path] = None, ti
     finally:
         conf.unlink(missing_ok=True)
     output = ((r.stdout or "") + "\n" + (r.stderr or "")).lower()
+    lua_error = _first_lua_error(output)
     if r.returncode != 0 and not any(x in output for x in _DRY_RUN_RC_EXCEPTIONS):
         first = next((ln.strip() for ln in output.splitlines() if ln.strip()
                       and "github version" not in ln
@@ -265,18 +353,20 @@ def validate_lua(exe_path: Path, args: list[str], cwd: Optional[Path] = None, ti
         # а не ошибка Lua. В 0.10 rc здесь игнорировался; в 0.11 fail-closed
         # сделал его фатальным и сломал install на машине с мёртвой службой
         # WinDivert (инцидент 2026-11-15). Реальные Lua/arg-ошибки ниже
-        # по-прежнему fail-closed.
+        # по-прежнему fail-closed; Lua-ошибка приоритетнее windivert-исключения.
         if "windivert" in output and ("error opening filter" in output
                                       or "cannot find" in output
                                       or "win32 error" in output):
             _applog("validate", f"lua preflight: WinDivert env error ignored: "
                                 f"{first[:300]}")
+            if lua_error:
+                return False, f"winws2: ошибка Lua: {lua_error}"
             return True, ""
+        if lua_error:
+            return False, f"winws2: ошибка Lua: {lua_error}"
         return False, (f"winws2 --intercept=0 rc={r.returncode}: {first[:200]}")
-    for line in output.splitlines():
-        stripped = line.strip()
-        if any(marker in stripped for marker in _LUA_ERROR_MARKERS):
-            return False, f"winws2: ошибка Lua: {stripped}"
+    if lua_error:
+        return False, f"winws2: ошибка Lua: {lua_error}"
     return True, ""
 
 

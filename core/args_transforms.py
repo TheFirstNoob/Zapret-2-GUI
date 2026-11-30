@@ -124,16 +124,30 @@ def transform_voice_udplen_rewrite(tokens: list[str], ctx: ArgsCtx) -> list[str]
         if si > 0:
             rebuilt.append("--new")
         is_voice = any(VOICE_PORTS in t for t in seg)
-        for t in seg:
+        i = 0
+        while i < len(seg):
+            t = seg[i]
             if is_voice:
+                # Пары (option, value) удаляем вместе, не полагаясь на
+                # конкретное значение: custom-пресет может иметь свой payload
+                # или диапазон, и одиночный value стал бы orphan-токеном.
                 if t == "--payload" or t == "--out-range":
-                    continue  # пары (option, value) выкидываем с ключом
-                if t == "discord_ip_discovery" or t == "-d10":
+                    i += 1
+                    if i < len(seg) and not seg[i].startswith("--"):
+                        i += 1
+                    continue
+                if t.startswith("--payload=") or t.startswith("--out-range="):
+                    i += 1
+                    continue
+                if t in ("discord_ip_discovery", "-d10"):
+                    i += 1
                     continue
                 if t.startswith("--lua-desync=") and "fake:blob=quic_google" in t:
                     rebuilt.append("--lua-desync=udplen:increment=5:pattern=0xDEADBEEF")
+                    i += 1
                     continue
             rebuilt.append(t)
+            i += 1
     return rebuilt
 
 

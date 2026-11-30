@@ -417,8 +417,10 @@ wssize/udplen/template/import/ipcache/send. `wssize-compensate.lua` и
   не отменяется. delay=<msec> — отложенная отправка через timer (очередь
   delayed-пакетов ограничена 64, 1.0.3+). repeats — из standard rawsend
   (идентичные повторы; ip_id не меняется, кроме ip_id=zero на Windows).
-  dir=in|out|any (дефолт out). Проверено: send:repeats=1:dir=out:ip_id=zero —
-  dry-run + intercept=0 rc=0.
+  dir=in|out|any: в текущем vendored Lua `send` вызывает direction-хелперы
+  с дефолтом `any`, а не `out` (мануал заявляет out — проверять перед
+  использованием). Проверено: send:repeats=1:dir=out:ip_id=zero — dry-run +
+  intercept=0 rc=0.
 - **udplen min/max** (manual §udplen): это ФИЛЬТРЫ, не клэмпы: min — не
   трогать пакеты с L4 payload меньше min; max — больше max; иначе increment
   (+ растянуть, − обрезать), pattern=<blob> (напр. zero4), pattern_offset;

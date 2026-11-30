@@ -319,8 +319,10 @@ def _check_preset(root_dir: Path, cfg: AppConfig) -> Check:
         root_dir, root_dir / "lua", root_dir / "blobs", preset,
         debug=cfg.winws2_debug, game_filter_mode=cfg.game_filter_mode,
         discord_voice=cfg.discord_voice, discord_voice_mode=cfg.discord_voice_mode,
+        fake_blob=getattr(cfg, "fake_blob", ""),
         autohostlist=cfg.autohostlist,
         ipset_catchall=cfg.ipset_catchall,
+        discord_alt=getattr(cfg, "discord_alt", False),
         youtube_ws_segment=getattr(cfg, "youtube_ws_segment", False),
     )
     # check_lua=False: проверка пресета не должна поднимать WinDivert и
@@ -524,36 +526,39 @@ def classify_block(host: str, timeout: float = 2.5, max_ips: int = 2) -> dict:
                 return False
         return _tls(ip, sni)
 
-    def _first_success(ips, sni) -> bool:
+    def _first_success_ip(ips, sni) -> Optional[str]:
         # НЕ `with`: выход из контекстного менеджера зовёт shutdown(wait=True)
         # и ждёт пробы, застрявшие в чёрной дыре, добавляя ~timeout к каждому
         # шагу. wait=False - пусть умирают сами.
         pool = ThreadPoolExecutor(max_workers=max_ips)
-        futs = [pool.submit(_probe, ip, sni) for ip in ips]
+        fut_to_ip = {pool.submit(_probe, ip, sni): ip for ip in ips}
         try:
-            for fut in as_completed(futs):
+            for fut in as_completed(fut_to_ip):
                 if fut.result():
-                    return True
+                    return fut_to_ip[fut]
         finally:
             pool.shutdown(wait=False)
-        return False
+        return None
 
-    tcp_ok = _first_success(ips, None)
-    if not tcp_ok:
+    tcp_ip = _first_success_ip(ips, None)
+    if not tcp_ip:
         return {"kind": "ip_block",
                 "detail": "к сайту не открывается соединение - блокировка на уровне IP-адреса",
                 "tech": "TCP connect :443 failed", "steps": steps}
     steps["tcp"] = "ok"
+    steps["ip"] = tcp_ip
 
-    real_ok = _first_success(ips, host)
+    # TLS-фазы проверяем на одном и том же IP, где прошёл TCP: иначе
+    # real/benign могут попасть на разные серверы и дать ложный sni_block.
+    real_ok = _probe(tcp_ip, host)
     steps["real_sni"] = "ok" if real_ok else "blocked"
     if real_ok:
         return {"kind": "ok", "detail": "сайт доступен",
-                "tech": "TLS handshake ok", "steps": steps}
+                "tech": f"TLS handshake ok ({tcp_ip})", "steps": steps}
 
     benign = None
     for sni in ("www.google.com", "www.cloudflare.com"):
-        if _first_success(ips, sni):
+        if _probe(tcp_ip, sni):
             benign = sni
             break
     steps["benign_sni"] = "ok" if benign else "blocked"
@@ -561,11 +566,13 @@ def classify_block(host: str, timeout: float = 2.5, max_ips: int = 2) -> dict:
         return {"kind": "sni_block",
                 "detail": ("сайт заблокирован по имени - именно такой блок Zapret 2 "
                            "и должен обходить"),
-                "tech": f"real SNI blocked, benign SNI ({benign}) passes",
+                "tech": (f"real SNI blocked, benign SNI ({benign}) passes "
+                         f"on same IP {tcp_ip}; cert not verified"),
                 "steps": steps}
     return {"kind": "tls_block",
             "detail": "соединение режется глубже, чем по имени сайта - обход может не помочь",
-            "tech": "TLS blocked even with foreign SNI", "steps": steps}
+            "tech": f"TLS blocked on {tcp_ip} even with foreign SNI; cert not verified",
+            "steps": steps}
 
 
 def _check_block_types(net_checks: list[Check]) -> list[Check]:

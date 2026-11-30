@@ -70,3 +70,48 @@ def test_real_lua_error_still_fails_closed(monkeypatch, tmp_path):
     ok, err = launcher.validate_lua(exe, ["--lua-init=@lua/x.lua"])
     assert not ok
     assert "rc=1" in err or "lua error" in err.lower()
+
+
+def test_windivert_error_does_not_mask_lua_error(monkeypatch, tmp_path):
+    # Mixed output: environment failure + Lua failure must stay fail-closed.
+    res = _R(3, "", "windivert: error opening filter: access denied\n"
+                        "lua error: desync function 'nope' does not exist")
+    monkeypatch.setattr(launcher.subprocess, "run", lambda *a, **k: res)
+    exe = tmp_path / "winws2.exe"
+    exe.write_text("", encoding="utf-8")
+    ok, err = launcher.validate_lua(exe, ["--lua-init=@lua/x.lua"])
+    assert not ok
+    assert "lua" in err.lower()
+
+
+def test_unknown_desync_name_rejected_before_engine(tmp_path):
+    lua = tmp_path / "custom.lua"
+    lua.write_text("function known_fn(ctx, desync)\nend\n", encoding="utf-8")
+    exe = tmp_path / "winws2.exe"
+    exe.write_text("", encoding="utf-8")
+    ok, err = launcher.validate_lua(
+        exe, [f"--lua-init=@{lua}", "--lua-desync=missing_fn"], cwd=tmp_path)
+    assert not ok
+    assert "missing_fn" in err
+
+
+def test_known_desync_name_passes_static_check(monkeypatch, tmp_path):
+    lua = tmp_path / "custom.lua"
+    lua.write_text("function known_fn(ctx, desync)\nend\n", encoding="utf-8")
+    res = _R(0, "github version v1.0.8\n", "")
+    monkeypatch.setattr(launcher.subprocess, "run", lambda *a, **k: res)
+    exe = tmp_path / "winws2.exe"
+    exe.write_text("", encoding="utf-8")
+    ok, err = launcher.validate_lua(
+        exe, [f"--lua-init=@{lua}", "--lua-desync=known_fn"], cwd=tmp_path)
+    assert ok and err == ""
+
+
+def test_unknown_desync_function_marker_fails_closed(monkeypatch, tmp_path):
+    res = _R(87, "", "desync function 'nope' does not exist")
+    monkeypatch.setattr(launcher.subprocess, "run", lambda *a, **k: res)
+    exe = tmp_path / "winws2.exe"
+    exe.write_text("", encoding="utf-8")
+    ok, err = launcher.validate_lua(exe, ["--lua-init=@lua/x.lua"])
+    assert not ok
+    assert "desync function" in err.lower()

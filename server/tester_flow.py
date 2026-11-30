@@ -424,10 +424,12 @@ def _test_branch(state, tester, data: dict) -> None:
     z2_was = get_controller().status().running
     z1_was = scan_winws_exe()["running"]
     svc_was = svc_was_running()
+    cfg = get_config_manager().load()
     result = run_tester(lambda: tester.test_profile(
         data.get("profile", DEFAULT_PROFILE), make_progress_cb(state),
         tier=data.get("tier", "critical"), result_cb=make_result_cb(state),
-        ipset_catchall=bool(get_config_manager().load().ipset_catchall),
+        ipset_catchall=bool(cfg.ipset_catchall),
+        youtube_ws_segment=bool(getattr(cfg, "youtube_ws_segment", False)),
     ))
     final = serialize_result(result)
     # Восстановление защиты и при отмене: отмена теста != «выключи обход»
@@ -502,7 +504,9 @@ def _test_profiles_branch(state, tester, data: dict) -> None:
     # Тестер гоняет стратегии в текущей конфигурации пользователя
     # (глобальный тоггл «Общий IP-обход»); CDN-механика переехала
     # в отдельную вкладку (скан с A/B по ipset).
-    ipset_mode = bool(get_config_manager().load().ipset_catchall)
+    cfg = get_config_manager().load()
+    ipset_mode = bool(cfg.ipset_catchall)
+    ws_mode = bool(getattr(cfg, "youtube_ws_segment", False))
     progress = make_progress_cb(state)
 
     # Защита, которая была у пользователя ДО прогона, захватывается
@@ -551,7 +555,8 @@ def _test_profiles_branch(state, tester, data: dict) -> None:
                     pn, _inner_progress, tier=_tier,
                     result_cb=cb,
                     ipset_catchall=ipset_mode,
-                    discord_alt=alt)
+                    discord_alt=alt,
+                    youtube_ws_segment=ws_mode)
             )
         except Exception as e:  # noqa: BLE001
             # P2: неожиданный сбой одного профиля не рушит весь свип
@@ -620,7 +625,8 @@ def _test_profiles_branch(state, tester, data: dict) -> None:
                     lambda: tester.test_profile(
                         "custom", make_progress_cb(state),
                         tier=_tier, result_cb=make_result_cb(state, profile="custom"),
-                        ipset_catchall=ipset_mode)
+                        ipset_catchall=ipset_mode,
+                        youtube_ws_segment=ws_mode)
                 )
             except Exception as e:  # noqa: BLE001
                 _ui_debug(f"tester: custom check EXCEPTION: {e!r}")
