@@ -55,9 +55,21 @@ const DiagnosticsPage = {
       $('ynHosts').hidden = !lines.length;
       $('ynHosts').textContent = lines.length ? lines.join('\n') : '';
       $('ynResults').hidden = false;
-      $('ynStatus').textContent = lines.length
-        ? 'Есть живые узлы. Строки hosts — ниже (применять вручную, тест).'
-        : 'TLS-живых узлов нет: hosts-пин не поможет, нужен другой маршрут/QUIC.';
+      const dnsFailed = res.dns_failed || 0;
+      let status;
+      if (res.mode === 'no_dns') {
+        status = 'Google DoH не вернул IPv4-адреса (' + dnsFailed + ' из ' +
+          ((res.nodes || []).length) + '): это не мёртвый пул — проверьте DNS/VPN/hosts.';
+      } else if (res.mode === 'all_alive') {
+        status = 'Все узлы пула отвечают по TLS — hosts не нужен.';
+      } else if (lines.length) {
+        status = 'Часть узлов жива. Строки hosts — кандидаты: применить вручную и проверить в браузере.';
+      } else if (res.mode === 'tls_blocked') {
+        status = 'TCP есть, TLS не проходит на всех узлах: hosts не поможет — нужен QUIC или другой маршрут.';
+      } else {
+        status = 'Весь пул недоступен по TCP: hosts не поможет — нужен другой маршрут.';
+      }
+      $('ynStatus').textContent = status;
     } catch (e) {
       $('ynStatus').textContent = 'Ошибка: ' + String(e.message || e);
     } finally {

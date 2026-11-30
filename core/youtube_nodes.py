@@ -147,15 +147,21 @@ def scan_pool(pool: str, *, check_http: bool = False,
             nodes.append(f.result())
     alive = [n for n in nodes if n.alive]
     dead = [n for n in nodes if not n.alive]
-    if alive and dead:
+    if not any(n.ip for n in nodes):
+        mode = "no_dns"
+        note = ("Google DoH не вернул IPv4-адреса ни для одного узла: это не "
+                "признак мёртвого пула — проверьте DNS/VPN/hosts")
+    elif alive and dead:
         mode = "partial"
-        note = "часть узлов жива: можно сопоставить мёртвые имена живым IP"
+        note = ("часть узлов жива: строки ниже — кандидаты (IP живого -> имя "
+                "мёртвого), применять вручную и проверять в браузере")
     elif alive:
         mode = "all_alive"
-        note = "все узлы отвечают по TLS"
+        note = "все узлы пула отвечают по TLS"
     elif any(n.tcp_ok for n in nodes):
         mode = "tls_blocked"
-        note = "TCP есть, TLS не проходит на всех узлах: per-node hosts не поможет"
+        note = ("TCP есть, TLS не проходит на всех узлах (проверялся IPv4): "
+                "hosts не поможет — нужен QUIC или другой маршрут")
     else:
         mode = "all_dead"
         note = "весь пул недоступен по TCP: hosts-пиннинг не поможет, нужен другой маршрут"
@@ -164,6 +170,8 @@ def scan_pool(pool: str, *, check_http: bool = False,
         "nodes": [n.as_dict() for n in nodes],
         "alive": len(alive),
         "dead": len(dead),
+        "dns_failed": len([n for n in nodes if not n.ip]),
+        "tcp_alive": len([n for n in nodes if n.tcp_ok]),
         "mode": mode,
         "note": note,
         "hosts_suggest": suggest_hosts(nodes) if mode == "partial" else [],
@@ -171,12 +179,19 @@ def scan_pool(pool: str, *, check_http: bool = False,
 
 
 def suggest_hosts(nodes: list[NodeResult]) -> list[str]:
-    """Строки hosts: IP живого узла -> имя мёртвого (как советует сообщество)."""
+    """Строки hosts: IP живого узла -> имя мёртвого (кандидаты, вручную).
+
+    - только узлы с известным IPv4 (no-dns в кандидаты не берём);
+    - донор и мёртвый узел не должны совпадать по IP (иначе строка бесполезна);
+    - 0.0.0.0 не предлагаем: это убивает и живые узлы.
+    """
     alive = [n for n in nodes if n.alive and n.ip]
     if not alive:
         return []
     lines = []
-    for i, node in enumerate([n for n in nodes if not n.alive]):
+    for i, node in enumerate([n for n in nodes if not n.alive and n.ip]):
         target = alive[i % len(alive)]
+        if target.ip == node.ip:
+            continue
         lines.append(f"{target.ip}\t{node.host}")
     return lines

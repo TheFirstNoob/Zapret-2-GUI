@@ -630,11 +630,11 @@
                 </section>
 
                 <section id="ynPanel">
-                  <h3 class="panel-title">Проверить узлы кэша<button type="button" class="param-help" aria-label="Пояснение: проверка узлов кэша" data-popover-title="Проверка узлов кэша" data-popover="Проверяет DNS, TCP 443, TLS и HTTP/80 для узлов rr1–rr8 одного пула (sn-…). Показывает, сломаны ли все узлы пула или только часть, и предлагает строки hosts. Строки hosts применяются вручную: это тестовый инструмент, а не автоматический обход.">?</button></h3>
-                  <div class="diag-idle-note">DNS/TCP/TLS/HTTP80 для узлов rr1–rr8 одного пула.</div>
+                  <h3 class="panel-title">Проверить узлы кэша<button type="button" class="param-help" aria-label="Пояснение: проверка узлов кэша" data-popover-title="Проверка узлов кэша" data-popover="Проверяет IPv4, TCP 443, TLS (с SNI узла) и HTTP/80 для rr1–rr8 одного пула. Если часть узлов жива, покажет строки hosts «IP живого -> имя мёртвого» — это кандидаты, применять вручную (0.0.0.0 не используем: он убивает и живые узлы). Если TLS мёртв на всех узлах, hosts не поможет: на GGC-сетях единственный живой видеопуть — QUIC, поэтому отключать его в браузере нельзя.">?</button></h3>
+                  <div class="diag-idle-note">Первый IPv4 каждого имени через Google DoH (мимо hosts). IPv6 и QUIC не проверяются.</div>
                   <div class="yd-form yt-form-inline">
-                    <label class="yd-label">Ссылка на ролик, адрес узла или имя пула (sn-…)
-                      <input class="yd-input" id="ynTarget" type="text" spellcheck="false" placeholder="https://rr2---sn-xxxx.googlevideo.com/videoplayback?…">
+                    <label class="yd-label">Медиа-хост из F12 (rr….googlevideo.com) или имя пула (sn-…)
+                      <input class="yd-input" id="ynTarget" type="text" spellcheck="false" placeholder="rr2---sn-xxxx.googlevideo.com или sn-xxxx">
                     </label>
                     <div class="yd-actions">
                       <button type="button" class="btn" id="ynScanBtn">Проверить узлы</button>

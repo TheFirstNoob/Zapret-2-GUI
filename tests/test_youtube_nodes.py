@@ -27,8 +27,21 @@ def test_suggest_hosts_only_dead_to_alive() -> None:
     assert "rr2" in lines[0] and "rr3" in lines[1]
 
 
+def test_suggest_hosts_skips_no_ip_and_same_ip() -> None:
+    nodes = [
+        yn.NodeResult(1, "rr1", "1.1.1.1", tcp_ok=True, tls_ok=True),
+        yn.NodeResult(2, "rr2", "", tcp_ok=False),          # нет A-записи
+        yn.NodeResult(3, "rr3", "1.1.1.1", tcp_ok=True),     # тот же IP, что донор
+    ]
+    assert yn.suggest_hosts(nodes) == []
+
+
 def test_scan_pool_modes(monkeypatch) -> None:
-    monkeypatch.setattr(yn, "_resolve_doh", lambda host, timeout=4.0: ["10.0.0.1"])
+    def fake_resolve(host, timeout=4.0):
+        idx = host.split("---")[0].replace("rr", "")
+        return [f"10.0.0.{idx}"]
+
+    monkeypatch.setattr(yn, "_resolve_doh", fake_resolve)
 
     def fake_check(index, host, ip, check_http=False):
         n = yn.NodeResult(index, host, ip)
@@ -43,8 +56,37 @@ def test_scan_pool_modes(monkeypatch) -> None:
     assert len(out["hosts_suggest"]) == 4
 
 
-def test_scan_all_dead(monkeypatch) -> None:
+def test_scan_all_alive(monkeypatch) -> None:
+    monkeypatch.setattr(yn, "_resolve_doh", lambda host, timeout=4.0: ["10.0.0.1"])
+
+    def fake_check(index, host, ip, check_http=False):
+        n = yn.NodeResult(index, host, ip)
+        n.tcp_ok = True
+        n.tls_ok = True
+        return n
+
+    monkeypatch.setattr(yn, "check_node", fake_check)
+    out = yn.scan_pool("sn-test")
+    assert out["mode"] == "all_alive"
+    assert out["hosts_suggest"] == []
+
+
+def test_scan_no_dns(monkeypatch) -> None:
     monkeypatch.setattr(yn, "_resolve_doh", lambda host, timeout=4.0: [])
     out = yn.scan_pool("sn-none")
+    assert out["mode"] == "no_dns"
+    assert out["dns_failed"] == 8
+    assert out["hosts_suggest"] == []
+
+
+def test_scan_all_dead(monkeypatch) -> None:
+    monkeypatch.setattr(yn, "_resolve_doh",
+                        lambda host, timeout=4.0: ["10.0.0.1"])
+
+    def fake_check(index, host, ip, check_http=False):
+        return yn.NodeResult(index, host, ip)
+
+    monkeypatch.setattr(yn, "check_node", fake_check)
+    out = yn.scan_pool("sn-test")
     assert out["mode"] == "all_dead"
     assert out["hosts_suggest"] == []
