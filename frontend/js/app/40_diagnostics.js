@@ -18,10 +18,13 @@ const DiagnosticsPage = {
       $('ynScanBtn').addEventListener('click', () => this.youtubeNodesScan());
       $('yqStartBtn').addEventListener('click', () => this.youtubeQuicStart());
       $('yqCloseBtn').addEventListener('click', () => this.youtubeQuicClose());
+      $('yqbStartBtn').addEventListener('click', () => this.youtubeQuicBatteryStart());
+      $('yqbCancelBtn').addEventListener('click', () => this.youtubeQuicBatteryCancel());
     }
     this.discordFixLoad();
     this.youtubeDeliveryLoad();
     this.youtubeQuicLoad();
+    this.youtubeQuicBatteryLoad();
   },
 
   // ── Тест: узлы кэшей пула ────────────────────────────────
@@ -111,6 +114,73 @@ const DiagnosticsPage = {
       showToast('Не удалось закрыть: ' + String(e.message || e), 'error');
     }
     this.youtubeQuicLoad();
+  },
+
+  // ── Тест: QUIC-батарея (native vs обход, сбор логов) ─────
+  _yqbTimer: null,
+
+  async youtubeQuicBatteryLoad() {
+    try {
+      const r = await apiGet('/youtube-quic-battery/status');
+      const active = r.state === 'starting' || r.state === 'running';
+      $('yqbStartBtn').disabled = active;
+      if (active) {
+        $('yqbStatus').textContent = 'Идёт: ' + (r.phase || '…');
+      } else if (r.state === 'done' || r.state === 'cancelled') {
+        const res = r.result || {};
+        $('yqbStatus').textContent = r.state === 'cancelled'
+          ? 'Проверка отменена. Лог: ' + (r.log || '—')
+          : 'Готово. Лог: ' + (r.log || '—');
+        $('yqbNative').textContent = res.native_ok != null ? res.native_ok : '—';
+        $('yqbNativeTotal').textContent = res.native_total != null ? res.native_total : '—';
+        $('yqbBypass').textContent = res.bypass_ok != null ? res.bypass_ok : '—';
+        $('yqbBypassTotal').textContent = res.bypass_total != null ? res.bypass_total : '—';
+        $('yqbVerdict').textContent = (res.verdict && res.verdict.text) || '';
+        $('yqbLogPath').hidden = !r.log;
+        $('yqbLogPath').textContent = r.log ? 'Лог: ' + r.log : '';
+        $('yqbResults').hidden = false;
+      } else if (r.state === 'error') {
+        $('yqbStatus').textContent = 'Ошибка: ' + (r.error || 'неизвестно');
+      } else {
+        $('yqbStatus').textContent = 'Не запускалась.';
+      }
+      if (active && !this._yqbTimer) {
+        this._yqbTimer = setInterval(() => this.youtubeQuicBatteryLoad(), 1500);
+      }
+      if (!active && this._yqbTimer) {
+        clearInterval(this._yqbTimer);
+        this._yqbTimer = null;
+      }
+    } catch (e) {
+      $('yqbStatus').textContent = 'Не удалось прочитать состояние: ' + String(e.message || e);
+    }
+  },
+
+  async youtubeQuicBatteryStart() {
+    const url = ($('yqbUrl').value || '').trim();
+    $('yqbStartBtn').disabled = true;
+    $('yqbStatus').textContent = 'Запускаю…';
+    $('yqbResults').hidden = true;
+    try {
+      const r = await apiPost('/youtube-quic-battery/start', { url });
+      if (r.status !== 'ok') throw new Error(r.message || 'ошибка');
+      showToast('Проверка QUIC запущена: служба будет кратко остановлена', 'ok');
+    } catch (e) {
+      showToast('Не удалось запустить: ' + String(e.message || e), 'error');
+      $('yqbStartBtn').disabled = false;
+    }
+    this.youtubeQuicBatteryLoad();
+  },
+
+  async youtubeQuicBatteryCancel() {
+    try {
+      const r = await apiPost('/youtube-quic-battery/cancel', {});
+      if (r.status !== 'ok') throw new Error(r.message || 'ошибка');
+      showToast('Отмена проверки', 'warn');
+    } catch (e) {
+      showToast('Не удалось отменить: ' + String(e.message || e), 'error');
+    }
+    this.youtubeQuicBatteryLoad();
   },
 
   async run() {

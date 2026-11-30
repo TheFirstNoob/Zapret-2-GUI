@@ -16,6 +16,7 @@
 - Данные: `lists/discord-candidates.json` (252 IP), состояние и backup hosts в `logs/discord_fix_*`.
 - Ограничение: это временный обход, не VPN. При блокировке пула — WARP/другой маршрут.
 - Lite (engine-only) не содержит Python/helper и этот fix не поддерживает; только portable/EXE. В Lite base-hosts без dynamic/voice.
+- **Тестовая сборка: «QUIC-батарея»** — проверка того же QUIC Initial дважды (без обхода и с обходом), вердикт по классу блокировки и JSON-лог для отправки разработчику; плюс пробник «Edge + принудительный QUIC».
 - **Движок winws2 обновлён до 1.0.8** (win-bundle `caf11b2d`, `lua_compat_ver` 6): фиксы автолистов (обрез порта при redirect), пересчёт `ip_len/ip6_len` во фрагментах, ненулевая UDP-чексумма, предупреждение «профиль без фильтра → следующие недостижимы»; stock-lua обновлены, `zapret-custom.lua` сохранён, WinDivert не менялся. Dry-run 11/11, pytest 381, security 47, live-служба и медиа — зелёные.
 
 ### Исправлено

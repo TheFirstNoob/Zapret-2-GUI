@@ -37,6 +37,14 @@
 > обрез порта в автолистах, `ip_len/ip6_len` при `frag_off`, ненулевая
 > UDP-чексумма, предупреждение «профиль без фильтра» (следующие профили
 > недостижимы).
+>
+> **Тестовая сборка 2026-11-30:** добавлена «QUIC-батарея» — `core/quic_raw.py`
+> (сырой QUIC v1 Initial, порт quic-lab, зависит от `cryptography`) и
+> `core/quic_battery.py`: 15 проб на цель «native» (служба кратко остановлена)
+> и 15 «с обходом», вердикт по классу блокировки, JSON-лог
+> `logs/quic_battery_<job>.json` для отправки. API
+> `/api/youtube-quic-battery/{start,status,cancel,report}`. Это диагностика для
+> сбора данных с проблемных сетей, не обход и не изменение пресетов.
 | Механики обхода | `github.com/DanielLavrushin/b4` | RST/FIN/ACK, TTL, SNI-first; не переносить 1-в-1 |
 | Референс Zapret 1 | `github.com/Flowseal/zapret-discord-youtube` | сравнение паттернов; чужие пресеты не вливать слепо |
 | Обновления | `VERSION` в корне + raw GitHub / jsDelivr; Ed25519 release.json | не ослаблять fail-closed; зеркало jsDelivr — fallback |

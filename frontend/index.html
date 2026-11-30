@@ -646,6 +646,38 @@
             <div class="diag-idle-note">Это тестовый пробник: сначала ищутся медиа-хосты (10–15 с), затем откроется отдельное окно. Без вашего профиля и входа в аккаунт.</div>
           </div>
 
+          <div class="panel" id="yqbPanel">
+            <div class="card-head">
+              <div class="head-icon">🧪</div>
+              <div class="head-text">
+                <div class="head-title">QUIC-батарея (тест, сбор логов)</div>
+                <div class="head-desc">Проверяет один и тот же QUIC Initial к googlevideo дважды: без обхода и с ним. Служба на время проверки останавливается (1–2 минуты) и затем возвращается. Пишет JSON-лог для отправки разработчику.</div>
+              </div>
+              <div class="head-right">
+                <button class="btn btn-primary" id="yqbStartBtn">Запустить</button>
+                <button class="btn btn-warn" id="yqbCancelBtn">Отмена</button>
+              </div>
+            </div>
+            <div class="yd-form">
+              <label class="yd-label">Ссылка на проблемный ролик (необязательно)
+                <input class="yd-input" id="yqbUrl" type="text" spellcheck="false" placeholder="https://www.youtube.com/watch?v=…">
+              </label>
+            </div>
+            <div class="diag-idle-note" id="yqbStatus">Не запускалась.</div>
+            <div id="yqbResults" hidden>
+              <table class="yd-table">
+                <thead><tr><th>Плечо</th><th>Успешно</th><th>Проб</th></tr></thead>
+                <tbody>
+                  <tr><td>native (без обхода)</td><td id="yqbNative">—</td><td id="yqbNativeTotal">—</td></tr>
+                  <tr><td>с обходом</td><td id="yqbBypass">—</td><td id="yqbBypassTotal">—</td></tr>
+                </tbody>
+              </table>
+              <div class="diag-idle-note" id="yqbVerdict"></div>
+              <pre class="yd-hosts" id="yqbLogPath" hidden></pre>
+            </div>
+            <div class="diag-idle-note">Внимание: на время проверки обход отключается на 1–2 минуты. После завершения служба возвращается в прежнее состояние.</div>
+          </div>
+
           <div class="panel diag-tips">
             <div class="diag-tips-title">Если что-то не работает</div>
             <div class="diag-tip"><b>YouTube открывается, а видео не идёт</b><span>смените DNS-провайдера (DoH) в настройках браузера: Quad9 → Cloudflare → выключить</span></div>
