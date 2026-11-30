@@ -622,7 +622,8 @@ def open_quic_session(video_id: str, profile_dir: Path, *, hosts: list[str],
 def sample_session(port: int, seconds: float = 12.0) -> dict:
     """Снять с уже открытого окна протоколы и адреса медиа (для проверки QUIC)."""
     out: dict = {"protocols": {}, "remote_ips": [], "media_bytes": 0,
-                 "media_requests": 0, "error": ""}
+                 "media_requests": 0, "hosts": [], "per_host": {},
+                 "error": ""}
     cdp = None
     try:
         cdp = CDP(_devtools_ws(port, wait_s=10.0))
@@ -640,6 +641,7 @@ def sample_session(port: int, seconds: float = 12.0) -> dict:
                        time.monotonic() + 10)["sessionId"]
         cdp.wait(cdp.send("Network.enable", {}, sid), time.monotonic() + 10)
         media_ids: set[str] = set()
+        rid_host: dict[str, str] = {}
         deadline = time.monotonic() + max(3.0, seconds)
         while time.monotonic() < deadline:
             cdp.pump(min(deadline, time.monotonic() + 0.3))
@@ -649,8 +651,16 @@ def sample_session(port: int, seconds: float = 12.0) -> dict:
                 rid = params.get("requestId")
                 if method == "Network.requestWillBeSent":
                     url = (params.get("request") or {}).get("url") or ""
-                    if _media_host(url).endswith(MEDIA_SUFFIX):
+                    host = _media_host(url)
+                    if host.endswith(MEDIA_SUFFIX):
                         media_ids.add(rid)
+                        rid_host[rid] = host
+                        if host not in out["hosts"]:
+                            out["hosts"].append(host)
+                            out["per_host"][host] = {"requests": 0,
+                                                     "protocols": {},
+                                                     "remote_ips": [],
+                                                     "bytes": 0}
                 elif method == "Network.responseReceived":
                     if rid in media_ids:
                         resp = params.get("response") or {}
@@ -659,10 +669,20 @@ def sample_session(port: int, seconds: float = 12.0) -> dict:
                         remote = resp.get("remoteIPAddress") or ""
                         if remote and remote not in out["remote_ips"]:
                             out["remote_ips"].append(remote)
+                        ph = out["per_host"].get(rid_host.get(rid, ""))
+                        if ph is not None:
+                            ph["requests"] += 1
+                            ph["protocols"][proto] = ph["protocols"].get(proto, 0) + 1
+                            if remote and remote not in ph["remote_ips"]:
+                                ph["remote_ips"].append(remote)
                 elif method == "Network.dataReceived":
                     if rid in media_ids:
-                        out["media_bytes"] += int(params.get("encodedDataLength")
-                                                  or params.get("dataLength") or 0)
+                        n = int(params.get("encodedDataLength")
+                                or params.get("dataLength") or 0)
+                        out["media_bytes"] += n
+                        ph = out["per_host"].get(rid_host.get(rid, ""))
+                        if ph is not None:
+                            ph["bytes"] += n
         out["media_requests"] = len(media_ids)
     except Exception as e:  # noqa: BLE001
         out["error"] = f"{type(e).__name__}: {e}"

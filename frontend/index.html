@@ -594,6 +594,18 @@
             <details class="panel-details" id="youtubeDiagnostics">
               <summary class="panel-title panel-summary">Диагностика и сбор логов</summary>
               <div class="stack">
+                <section id="ydiagPanel">
+                  <h3 class="panel-title">Отчёт одной кнопкой<button type="button" class="param-help" aria-label="Пояснение: отчёт одной кнопкой" data-popover-title="Отчёт одной кнопкой" data-popover="Сначала нажмите «Открыть с QUIC» на проблемном ролике — отчёт сам подключится к этому окну по debug-порту и снимет protocol/h3, медиа-хосты и Remote Address; DevTools искать не нужно. Затем соберёт проверку узлов кэша для найденных хостов, report_mapping, текущий пресет, статус службы и последний лог QUIC-батареи. Файл в logs/ — отправить целиком.">?</button></h3>
+                  <div class="diag-idle-note">Один файл вместо ручного поиска DevTools: protocol/h3, хосты, узлы, mapping, батарея.</div>
+                  <div class="yd-form yt-form-inline">
+                    <div class="yd-actions">
+                      <button type="button" class="btn" id="ydiagBtn">Собрать отчёт</button>
+                    </div>
+                    <div class="diag-idle-note" id="ydiagStatus">Не запускалось.</div>
+                  </div>
+                  <pre class="yd-hosts" id="ydiagPath" hidden></pre>
+                </section>
+
                 <section id="yrmPanel">
                   <h3 class="panel-title">Куда направляет Google<button type="button" class="param-help" aria-label="Пояснение: направление Google" data-popover-title="Куда направляет Google" data-popover="Проверяйте без VPN/WARP/Amnezia — иначе адрес будет чужой (например, Cloudflare). Служебная страница Google redirector.googlevideo.com/report_mapping показывает ваш внешний IP, назначенный кластер и префикс. Кластер вида «оператор-IATA+номер» (rostelecom-, megafon-, comstar-, ertelecom-, transtelecom-, vimpelcom-, а также региональные — например, kvant-voz4) означает локальный GGC. Если тип не распознан — возможно, включён VPN/WARP/Amnezia или трафик идёт через другое плечо; повторите без VPN.">?</button></h3>
                   <div class="diag-idle-note">Одна страница Google: локальный GGC оператора или другое плечо (CDN/Cloudflare/зарубеж).</div>

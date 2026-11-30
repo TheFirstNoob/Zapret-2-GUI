@@ -17,8 +17,8 @@ from server import (api_blobs, api_cdn, api_config, api_contested,
                     api_control, api_diag, api_discord_fix, api_dns,
                     api_games, api_info, api_lists, api_probe, api_reports,
                     api_service, api_tester, api_update,
-                    api_youtube_delivery, api_youtube_nodes, api_youtube_quic,
-                    api_youtube_quic_battery, api_youtube_report,
+                    api_youtube_delivery, api_youtube_diag, api_youtube_nodes,
+                    api_youtube_quic, api_youtube_quic_battery, api_youtube_report,
                     session_recovery)
 
 
@@ -110,6 +110,7 @@ _GET_ROUTES: dict[str, tuple] = {
     "/api/youtube-quic-battery/status": (api_youtube_quic_battery.youtube_quic_battery_status, ("@ctx",)),
     "/api/youtube-quic-battery/report": (api_youtube_quic_battery.youtube_quic_battery_report, ("@ctx",)),
     "/api/youtube-report-mapping": (api_youtube_report.youtube_report_mapping, ("@ctx",)),
+    "/api/youtube-diagnostics/status": (api_youtube_diag.youtube_diagnostics_status, ("@ctx",)),
 }
 
 _POST_ROUTES: dict[str, tuple] = {
@@ -140,6 +141,7 @@ _POST_ROUTES: dict[str, tuple] = {
     "/api/youtube-quic-battery/start": (api_youtube_quic_battery.youtube_quic_battery_start, ("@ctx", "@data")),
     "/api/youtube-quic-battery/cancel": (api_youtube_quic_battery.youtube_quic_battery_cancel, ("@ctx", "@data")),
     "/api/youtube-quic/close": (api_youtube_quic.youtube_quic_close, ("@ctx",)),
+    "/api/youtube-diagnostics/collect": (api_youtube_diag.youtube_diagnostics_collect, ("@ctx",)),
     "/api/youtube-delivery/start": (api_youtube_delivery.youtube_delivery_start, ("@ctx", "@data")),
     "/api/youtube-delivery/cancel": (api_youtube_delivery.youtube_delivery_cancel, ("@ctx", "@data")),
     "/api/export-report": (api_reports.export_report, ("@ctx", "@data")),

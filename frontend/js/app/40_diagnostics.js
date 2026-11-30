@@ -19,6 +19,7 @@ const DiagnosticsPage = {
       $('yqStartBtn').addEventListener('click', () => this.youtubeQuicStart());
       $('yqCloseBtn').addEventListener('click', () => this.youtubeQuicClose());
       $('yrmBtn').addEventListener('click', () => this.youtubeReportMappingCheck());
+      $('ydiagBtn').addEventListener('click', () => this.youtubeDiagnosticsStart());
       $('yqbStartBtn').addEventListener('click', () => this.youtubeQuicBatteryStart());
       $('yqbCancelBtn').addEventListener('click', () => this.youtubeQuicBatteryCancel());
     }
@@ -30,6 +31,7 @@ const DiagnosticsPage = {
     this.youtubeDeliveryLoad();
     this.youtubeQuicLoad();
     this.youtubeQuicBatteryLoad();
+    this.youtubeDiagnosticsLoad();
   },
 
   // ── Тест: узлы кэшей пула ────────────────────────────────
@@ -161,6 +163,56 @@ const DiagnosticsPage = {
     } finally {
       btn.disabled = false;
     }
+  },
+
+  // ── Отчёт одной кнопкой (сбор логов для отправки) ───────
+  _ydiagTimer: null,
+
+  async youtubeDiagnosticsLoad() {
+    try {
+      const r = await apiGet('/youtube-diagnostics/status');
+      const active = r.state === 'running';
+      $('ydiagBtn').disabled = active;
+      if (active) {
+        $('ydiagStatus').textContent = 'Собираю: ' + (r.phase || '…');
+      } else if (r.state === 'done') {
+        const res = r.result || {};
+        const h3 = res.h3_share;
+        $('ydiagStatus').textContent = 'Готово' +
+          (h3 != null ? ', h3: ' + Math.round(h3 * 100) + '%' : '') +
+          ' · файл: ' + (r.log || '—');
+        $('ydiagPath').hidden = !r.log;
+        $('ydiagPath').textContent = r.log ? 'Отправьте этот файл: ' + r.log : '';
+      } else if (r.state === 'error') {
+        $('ydiagStatus').textContent = 'Ошибка: ' + (r.error || 'неизвестно');
+      } else {
+        $('ydiagStatus').textContent = 'Не запускалось.';
+      }
+      if (active && !this._ydiagTimer) {
+        this._ydiagTimer = setInterval(() => this.youtubeDiagnosticsLoad(), 1500);
+      }
+      if (!active && this._ydiagTimer) {
+        clearInterval(this._ydiagTimer);
+        this._ydiagTimer = null;
+      }
+    } catch (e) {
+      $('ydiagStatus').textContent = 'Не удалось прочитать состояние: ' + String(e.message || e);
+    }
+  },
+
+  async youtubeDiagnosticsStart() {
+    $('ydiagBtn').disabled = true;
+    $('ydiagStatus').textContent = 'Запускаю сбор…';
+    $('ydiagPath').hidden = true;
+    try {
+      const r = await apiPost('/youtube-diagnostics/collect', {});
+      if (r.status !== 'ok') throw new Error(r.message || 'ошибка');
+      showToast('Собираю отчёт (до ~30 с)', 'ok');
+    } catch (e) {
+      showToast('Не удалось запустить: ' + String(e.message || e), 'error');
+      $('ydiagBtn').disabled = false;
+    }
+    this.youtubeDiagnosticsLoad();
   },
 
   // ── Тест: QUIC-батарея (native vs обход, сбор логов) ─────
