@@ -102,7 +102,7 @@ const DiagnosticsPage = {
     try {
       const r = await apiPost('/youtube-quic/start', { url });
       if (r.status !== 'ok') throw new Error(r.message || 'ошибка');
-      showToast('Ищу медиа-хосты и открываю окно', 'ok');
+      showToast('Открываю окно с принудительным QUIC', 'ok');
     } catch (e) {
       showToast('Не удалось запустить: ' + String(e.message || e), 'error');
       $('yqStartBtn').disabled = false;
@@ -129,10 +129,11 @@ const DiagnosticsPage = {
     try {
       const r = await apiGet('/youtube-report-mapping');
       if (r.status !== 'ok') throw new Error(r.message || 'ошибка');
-      const where = r.local_gcc
+      const where = r.kind === 'local'
         ? 'локальный GGC оператора'
-        : 'НЕ локальный GGC (CDN/Cloudflare/зарубеж). Проверьте, не включён ли VPN/WARP/Amnezia, и повторите без него';
-      $('yrmStatus').textContent = (r.raw || '—') + ' — ' + where;
+        : 'тип не определён — проверьте, не включён ли VPN/WARP/Amnezia, и повторите без него';
+      $('yrmStatus').textContent = 'Google назначил кластер ' + (r.cluster || '—') +
+        ' (' + (r.prefix || '—') + '): ' + where;
     } catch (e) {
       $('yrmStatus').textContent = 'Ошибка: ' + String(e.message || e);
     } finally {
@@ -155,8 +156,10 @@ const DiagnosticsPage = {
         $('yqbStatus').textContent = r.state === 'cancelled'
           ? 'Проверка отменена. Лог: ' + (r.log || '—')
           : 'Готово. Лог: ' + (r.log || '—');
-        $('yqbNative').textContent = res.native_ok != null ? res.native_ok : '—';
-        $('yqbNativeTotal').textContent = res.native_total != null ? res.native_total : '—';
+        const nativeMeasured = res.native_total > 0;
+        $('yqbNative').textContent = nativeMeasured
+          ? (res.native_ok != null ? res.native_ok : '—') : 'не измерен';
+        $('yqbNativeTotal').textContent = nativeMeasured ? res.native_total : '—';
         $('yqbBypass').textContent = res.bypass_ok != null ? res.bypass_ok : '—';
         $('yqbBypassTotal').textContent = res.bypass_total != null ? res.bypass_total : '—';
         $('yqbVerdict').textContent = (res.verdict && res.verdict.text) || '';

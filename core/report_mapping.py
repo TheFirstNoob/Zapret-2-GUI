@@ -26,7 +26,8 @@ def parse(text: str) -> dict:
     ip, cluster, prefix = m.group(1), m.group(2), (m.group(3) or "")
     local = any(cluster.lower().startswith(p) for p in LOCAL_PREFIXES)
     return {"ok": True, "raw": raw, "ip": ip, "cluster": cluster,
-            "prefix": prefix, "local_gcc": local}
+            "prefix": prefix, "local_gcc": local,
+            "kind": "local" if local else "unknown"}
 
 
 def fetch(timeout: float = 10.0) -> dict:
