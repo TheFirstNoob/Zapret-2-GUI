@@ -92,7 +92,7 @@ class ZapretController:
         self.stop()
 
         from core.tcp_timestamps import enable_for_engine
-        ts_ok, ts_note = enable_for_engine()
+        _ts_ok, ts_note = enable_for_engine()
 
         ok, _proc = launch_winws2(self.root_dir, exe_path, args, timeout=5.0)
         if not ok:
