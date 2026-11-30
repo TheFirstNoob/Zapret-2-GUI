@@ -9,13 +9,14 @@
 """
 from __future__ import annotations
 
+import ipaddress
 import re
 import socket
 import ssl
 import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Optional
 
 DOH_URL = "https://dns.google/resolve?name={name}&type=A"
@@ -35,7 +36,7 @@ def parse_pool(text: str) -> Optional[str]:
     if not text:
         return None
     s = text.strip().rstrip("/")
-    if BARE_POOL_RE.match(s):
+    if BARE_POOL_RE.fullmatch(s):
         return s.lower()
     m = POOL_RE.search(s)
     return m.group(1).lower() if m else None
@@ -52,7 +53,20 @@ def _resolve_doh(host: str, timeout: float = 4.0) -> list[str]:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             import json
             data = json.loads(r.read().decode("utf-8", "replace"))
-        return [a["data"] for a in data.get("Answer", []) if a.get("type") == 1]
+        answers = data.get("Answer") if isinstance(data, dict) else []
+        out: list[str] = []
+        for a in answers or []:
+            if not isinstance(a, dict) or a.get("type") != 1:
+                continue
+            value = a.get("data")
+            if not isinstance(value, str):
+                continue
+            try:
+                ipaddress.IPv4Address(value)
+            except ValueError:
+                continue
+            out.append(value)
+        return out
     except Exception:
         return []
 
@@ -81,23 +95,24 @@ class NodeResult:
                 "error": self.error}
 
 
-def _tcp_tls(host: str, ip: str) -> tuple[bool, int, bool, int, str]:
+def _tcp_tls(host: str, ip: str,
+             timeout: Optional[float] = None) -> tuple[bool, int, bool, int, str]:
+    timeout = TCP_TIMEOUT if timeout is None else timeout
     tcp_ok = False
     tls_ok = False
     tcp_ms = tls_ms = 0
     err = ""
     s = None
     try:
-        t0 = time.time()
-        s = socket.create_connection((ip, 443), timeout=TCP_TIMEOUT)
+        t0 = time.monotonic()
+        s = socket.create_connection((ip, 443), timeout=timeout)
         tcp_ok = True
-        s.settimeout(TCP_TIMEOUT)
-        tcp_ms = int((time.time() - t0) * 1000)
-        t1 = time.time()
+        tcp_ms = int((time.monotonic() - t0) * 1000)
+        t1 = time.monotonic()
         ctx = ssl.create_default_context()
         with ctx.wrap_socket(s, server_hostname=host):
             tls_ok = True
-        tls_ms = int((time.time() - t1) * 1000)
+        tls_ms = int((time.monotonic() - t1) * 1000)
     except Exception as e:  # noqa: BLE001
         err = type(e).__name__
     finally:
@@ -111,22 +126,27 @@ def _tcp_tls(host: str, ip: str) -> tuple[bool, int, bool, int, str]:
 
 def _http80(ip: str, host: str) -> bool:
     try:
-        s = socket.create_connection((ip, 80), timeout=HTTP_TIMEOUT)
-        s.settimeout(HTTP_TIMEOUT)
-        s.sendall(f"HEAD / HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n".encode())
-        data = s.recv(64)
-        s.close()
-        return data.startswith(b"HTTP/")
+        with socket.create_connection((ip, 80), timeout=HTTP_TIMEOUT) as s:
+            s.sendall(f"HEAD / HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n".encode())
+            data = b""
+            while len(data) < 5:
+                chunk = s.recv(64)
+                if not chunk:
+                    break
+                data += chunk
+            return data.startswith(b"HTTP/")
     except Exception:  # noqa: BLE001
         return False
 
 
-def check_node(index: int, host: str, ip: str, check_http: bool = False) -> NodeResult:
+def check_node(index: int, host: str, ip: str, check_http: bool = False,
+               timeout: Optional[float] = None) -> NodeResult:
     res = NodeResult(index=index, host=host, ip=ip)
     if not ip:
         res.error = "no-dns"
         return res
-    res.tcp_ok, res.tcp_ms, res.tls_ok, res.tls_ms, res.error = _tcp_tls(host, ip)
+    res.tcp_ok, res.tcp_ms, res.tls_ok, res.tls_ms, res.error = _tcp_tls(
+        host, ip, timeout)
     if check_http:
         res.http80_ok = _http80(ip, host)
     return res
@@ -135,23 +155,22 @@ def check_node(index: int, host: str, ip: str, check_http: bool = False) -> Node
 def scan_pool(pool: str, *, check_http: bool = False,
               timeout: float = TCP_TIMEOUT) -> dict:
     """Проверить все узлы пула. Возвращает узлы + сводку + предложение hosts."""
-    global TCP_TIMEOUT
-    TCP_TIMEOUT = timeout
     hosts = pool_hosts(pool)
     resolved = {h: _resolve_doh(h) for h in hosts}
     nodes: list[NodeResult] = []
     with ThreadPoolExecutor(max_workers=len(hosts)) as ex:
-        futs = [ex.submit(check_node, i + 1, h, (resolved.get(h) or [""])[0], check_http)
+        futs = [ex.submit(check_node, i + 1, h, (resolved.get(h) or [""])[0],
+                          check_http, timeout)
                 for i, h in enumerate(hosts)]
         for f in futs:
             nodes.append(f.result())
     alive = [n for n in nodes if n.alive]
-    dead = [n for n in nodes if not n.alive]
+    dead_count = len(nodes) - len(alive)
     if not any(n.ip for n in nodes):
         mode = "no_dns"
         note = ("Google DoH не вернул IPv4-адреса ни для одного узла: это не "
                 "признак мёртвого пула — проверьте DNS/VPN/hosts")
-    elif alive and dead:
+    elif alive and dead_count:
         mode = "partial"
         note = ("часть узлов жива: строки ниже — кандидаты (IP живого -> имя "
                 "мёртвого), применять вручную и проверять в браузере")
@@ -160,16 +179,21 @@ def scan_pool(pool: str, *, check_http: bool = False,
         note = "все узлы пула отвечают по TLS"
     elif any(n.tcp_ok for n in nodes):
         mode = "tls_blocked"
-        note = ("TCP есть, TLS не проходит на всех узлах (проверялся IPv4): "
+        note = ("TCP есть, TLS не проходит на проверенных узлах (IPv4): "
                 "hosts не поможет — нужен QUIC или другой маршрут")
     else:
         mode = "all_dead"
-        note = "весь пул недоступен по TCP: hosts-пиннинг не поможет, нужен другой маршрут"
+        checked = sum(1 for n in nodes if n.ip)
+        if checked < len(nodes):
+            note = (f"все узлы с IPv4 ({checked}/{len(nodes)}) недоступны по TCP: "
+                    "hosts-пиннинг не поможет, нужен другой маршрут")
+        else:
+            note = "весь пул недоступен по TCP: hosts-пиннинг не поможет, нужен другой маршрут"
     return {
         "pool": pool,
         "nodes": [n.as_dict() for n in nodes],
         "alive": len(alive),
-        "dead": len(dead),
+        "dead": dead_count,
         "dns_failed": len([n for n in nodes if not n.ip]),
         "tcp_alive": len([n for n in nodes if n.tcp_ok]),
         "mode": mode,
@@ -185,7 +209,7 @@ def suggest_hosts(nodes: list[NodeResult]) -> list[str]:
     - донор и мёртвый узел не должны совпадать по IP (иначе строка бесполезна);
     - 0.0.0.0 не предлагаем: это убивает и живые узлы.
     """
-    alive = [n for n in nodes if n.alive and n.ip]
+    alive = [n for n in nodes if n.alive and n.ip and n.ip != "0.0.0.0"]
     if not alive:
         return []
     lines = []
