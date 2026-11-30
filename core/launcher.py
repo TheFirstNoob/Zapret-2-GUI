@@ -322,6 +322,75 @@ def _normalize_fake_blob(fake_blob: object) -> str:
     return ""
 
 
+_YOUTUBE_WS_ACK_FILTER = (
+    "(!tcp or tcp.Syn or tcp.Rst or tcp.Fin or tcp.PayloadLength>0"
+    " or (outbound and tcp.Ack and tcp.DstPort==443))"
+)
+
+
+def _with_youtube_ws_segment(tokens: list[str], lua_dir: Path, lists_dir: Path,
+                            blobs_dir: Path) -> list[str]:
+    """Add the opt-in Googlevideo profile before any stock one."""
+    base: list[str] = []
+    raw_filter = ""
+    tcp_empty = False
+    source = iter(tokens)
+    for token in source:
+        option, sep, value = token.partition("=")
+        if option == "--wf-raw-filter":
+            # winws2 uses the last occurrence; retain its effective predicate.
+            raw_filter = value if sep else next(source, "")
+            if not raw_filter or raw_filter.startswith("--"):
+                raise ValueError("Не задано значение --wf-raw-filter")
+        elif option == "--wf-tcp-empty":
+            tcp_empty = not sep or value == "1"
+        elif option != "--ipcache-hostname":
+            base.append(token)
+
+    first_profile = next((i for i, token in enumerate(base)
+                          if token.startswith(("--filter-", "--hostlist", "--ipset"))
+                          or token.split("=", 1)[0] in (
+                              "--name", "--new", "--template", "--import", "--skip", "--cookie",
+                              "--payload", "--lua-desync", "--in-range", "--out-range")), None)
+    if first_profile is None:
+        return tokens
+
+    extra = ["--ipcache-hostname=1", "--wf-tcp-empty=1"]
+    # Сегмент использует блоб google_tls: в штатных пресетах он объявлен,
+    # но пользовательский пресет может быть без него — добавляем объявление,
+    # чтобы toggle не ломал запуск.
+    if not any("google_tls" in token for token in base):
+        blob = Path(blobs_dir) / "tls_clienthello_www_google_com.bin"
+        if blob.is_file():
+            extra += ["--blob", f"google_tls:@{blob}"]
+    if not tcp_empty:
+        if raw_filter.startswith("@"):
+            # @conf expects each argument on one line, unlike a filter file.
+            raw_filter = " ".join(Path(raw_filter[1:]).read_text(encoding="utf-8-sig").split())
+        raw_filter = f"({raw_filter}) and {_YOUTUBE_WS_ACK_FILTER}" if raw_filter else _YOUTUBE_WS_ACK_FILTER
+    if raw_filter:
+        extra.append(f"--wf-raw-filter={raw_filter}")
+    lua_path = rf"@{lua_dir}\wssize-compensate.lua"
+    lua_init = f"--lua-init={lua_path}"
+    if lua_init not in base and lua_path not in base:
+        extra.append(lua_init)
+
+    extra += ["--name=googlevideo-wssize-test", "--filter-tcp=443",
+              "--hostlist-domains=googlevideo.com"]
+    if (lists_dir / "list-exclude-user.txt").is_file():
+        # Separate tokens avoid injecting the user/game include union here.
+        extra += ["--hostlist-exclude", rf"{lists_dir}\list-exclude-user.txt"]
+    extra += [
+        "--payload=all", "--in-range=-s1", "--lua-desync=wssize_compensate",
+        "--in-range=x", "--lua-desync=wssize:wsize=1:scale=1",
+        "--out-range=-d10", "--payload=tls_client_hello",
+        "--lua-desync=fake:blob=google_tls:tcp_ts=-1000:repeats=6",
+        "--lua-desync=multisplit:pos=1,midsld:seqovl=681:seqovl_pattern=google_tls",
+        "--new",
+    ]
+    return base[:first_profile] + extra + base[first_profile:]
+
+
 def build_args_from_preset(
     root_dir: Path,
     lua_dir: Path,
@@ -338,6 +407,7 @@ def build_args_from_preset(
     fake_blob: str = "",
     discord_alt: bool = False,
     ipset_include_file: Optional[Path] = None,
+    youtube_ws_segment: bool = False,
 ) -> list[str]:
     """Читает .txt пресет и возвращает токены командной строки.
 
@@ -389,6 +459,10 @@ def build_args_from_preset(
         ipset_catchall=ipset_catchall, autohostlist=autohostlist,
         auto_path=auto_path, ipset_inc_path=ipset_inc_path,
         ipset_excl_path=ipset_excl_path)
+    if youtube_ws_segment is True:
+        # Toggle работает со всеми штатными пресетами: у них одинаковые
+        # глобальные wf-tcp-out (443) и объявления блобов/lua.
+        tokens = _with_youtube_ws_segment(tokens, lua_dir, lists_dir, blobs_dir)
     ctx = args_transforms.ArgsCtx(
         root_dir=root_dir, lua_dir=lua_dir, blobs_dir=blobs_dir,
         lists_dir=lists_dir, windivert_dir=windivert_dir,

@@ -204,6 +204,7 @@ def run_update_worker(kind: str, tag: str, info: dict) -> None:
                             autohostlist=ctrl_cfg.autohostlist,
                             ipset_catchall=ctrl_cfg.ipset_catchall,
                             discord_alt=ctrl_cfg.discord_alt,
+                            youtube_ws_segment=getattr(ctrl_cfg, "youtube_ws_segment", False),
                         )
                         if not ok_c:
                             result["restart_error"] = str(msg_c or "обход не запустился")
@@ -268,7 +269,8 @@ def run_update_worker(kind: str, tag: str, info: dict) -> None:
                 autohostlist=cfg.autohostlist,
                 ipset_catchall=cfg.ipset_catchall,
                 fake_blob=cfg.fake_blob,
-                discord_alt=cfg.discord_alt)
+                discord_alt=cfg.discord_alt,
+                youtube_ws_segment=cfg.youtube_ws_segment)
             stored = _read_stored_binpath()
             result["service_mismatch"] = service_args_stale(stored, new_args)
             ui_debug(f"update: service_mismatch={result['service_mismatch']}")

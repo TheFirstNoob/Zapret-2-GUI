@@ -24,19 +24,6 @@ const MainPage = {
     if (!this._configLoaded && !this._configBusy) this.loadConfig();
     if (typeof DnsPanel !== 'undefined') DnsPanel.onShow();
     if (Status.last) this.renderStatus(Status.last);
-    this.refreshDiscordFixNotice();
-  },
-
-  async refreshDiscordFixNotice() {
-    try {
-      const r = await apiGet('/discord-fix/status');
-      const el = $('discordFixNotice');
-      if (!el) return;
-      el.hidden = !(r.status === 'ok' && !r.enabled);
-    } catch (e) {
-      const el = $('discordFixNotice');
-      if (el) el.hidden = true;
-    }
   },
 
   bind() {
@@ -56,20 +43,6 @@ const MainPage = {
     $('btnSvcRemove').addEventListener('click', () => this.svcRemove());
     $('updateBannerClose').addEventListener('click', () => { $('updateBanner').hidden = true; });
     $('updateNowBtn').addEventListener('click', () => App._onUpdateBtn());
-    $('discordFixNoticeEnableBtn').addEventListener('click', async () => {
-      if (typeof DiagnosticsPage !== 'undefined' && DiagnosticsPage.discordFixEnable) {
-        await DiagnosticsPage.discordFixEnable('hosts');
-        this.refreshDiscordFixNotice();
-      }
-    });
-    $('discordFixNoticeMoreBtn').addEventListener('click', () => {
-      location.hash = 'diagnostics';
-      setTimeout(() => {
-        const card = $('discordFixPanel');
-        if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }, 200);
-    });
-
     ['toggleGameFilter', 'toggleAutoHostlist', 'toggleIpFilter',
       'toggleDiscordVoice', 'toggleDiscordAlt', 'toggleWinws2Debug', 'fakeBlobSelect'].forEach(id => {
       $(id).addEventListener('change', () => this.saveToggles());
@@ -109,6 +82,7 @@ const MainPage = {
       $('toggleIpFilter').checked = !!c.ipset_catchall;
       $('toggleDiscordVoice').value = c.discord_voice_mode || (c.discord_voice ? 'fake' : 'off');
       $('toggleDiscordAlt').checked = !!c.discord_alt;
+      if ($('toggleYoutubeWs')) $('toggleYoutubeWs').checked = !!c.youtube_ws_segment;
       this._updateVoiceHint();
       this._pendingFakeBlob = c.fake_blob || '';
       const fbSel = $('fakeBlobSelect');
@@ -450,6 +424,7 @@ const MainPage = {
       game_filter: t.game_filter_mode, discord_voice_mode: t.discord_voice_mode,
       debug: t.winws2_debug, autohostlist: t.autohostlist,
       ipset_catchall: t.ipset_catchall, discord_alt: t.discord_alt,
+      youtube_ws_segment: t.youtube_ws_segment,
     };
     this._svcAction(
       async () => {
@@ -544,6 +519,7 @@ const MainPage = {
       autohostlist: $('toggleAutoHostlist').checked,
       ipset_catchall: $('toggleIpFilter').checked,
       discord_alt: $('toggleDiscordAlt').checked,
+      youtube_ws_segment: $('toggleYoutubeWs') ? $('toggleYoutubeWs').checked : false,
       fake_blob: $('fakeBlobSelect') ? $('fakeBlobSelect').value : '',
     };
   },
@@ -592,6 +568,7 @@ const MainPage = {
     discord_alt: 'Альт-режим Discord',
     autohostlist: 'Авто-список',
     ipset_catchall: 'Общий IP-обход',
+    youtube_ws_segment: 'YouTube TCP-сегмент',
     winws2_debug: 'DEBUG-лог',
     fake_blob: 'Блоб фейка',
   },
@@ -615,7 +592,8 @@ const MainPage = {
         if (av !== bv) out.push(`${this._TOGGLE_NAMES[k]}: ${val(k, av)} → ${val(k, bv)}`);
         continue;
       }
-      if (['discord_alt', 'autohostlist', 'ipset_catchall', 'winws2_debug'].includes(k)) {
+      if (['discord_alt', 'autohostlist', 'ipset_catchall', 'winws2_debug',
+           'youtube_ws_segment'].includes(k)) {
         if (!!ref[k] !== !!cur[k]) {
           out.push(`${this._TOGGLE_NAMES[k]}: ${cur[k] ? 'включить' : 'выключить'}`);
         }
@@ -663,6 +641,7 @@ const MainPage = {
     $('toggleAutoHostlist').checked = !!ref.autohostlist;
     $('toggleIpFilter').checked = !!ref.ipset_catchall;
     $('toggleDiscordAlt').checked = !!ref.discord_alt;
+    if ($('toggleYoutubeWs')) $('toggleYoutubeWs').checked = !!ref.youtube_ws_segment;
     const sel = $('fakeBlobSelect');
     if (sel) sel.value = ref.fake_blob || '';
     const st = $('strategySelect');

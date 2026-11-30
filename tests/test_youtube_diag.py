@@ -32,7 +32,7 @@ def test_collect_gathers_sections(monkeypatch, tmp_path):
     monkeypatch.setattr(api_youtube_quic, "youtube_quic_status", lambda ctx: {
         "status": "ok", "state": "done",
         "result": {"url": "https://youtube.com/watch?v=x", "port": 0,
-                   "h3_share": 1.0,
+                   "h3_share": 1.0, "mode": "force", "force_quic": True,
                    "hosts": ["rr1---sn-gvnuxaxjvh-axqz.googlevideo.com"]}})
     monkeypatch.setattr(d.youtube_nodes, "scan_pool",
                         lambda pool, **kw: {"pool": pool, "mode": "partial",
@@ -46,6 +46,12 @@ def test_collect_gathers_sections(monkeypatch, tmp_path):
     assert out["node_scans"][0]["pool"] == "sn-gvnuxaxjvh-axqz"
     assert out["battery"]["found"] is True
     assert out["battery"]["data"]["native"]["total"] == 15
+    assert out["battery"]["ran_by_report"] is False
+    assert out["schema"] == "youtube_diag/1"
+    assert out["one_button"]["does_not_run"] == ["QUIC-батарею",
+                                                 "изменение hosts",
+                                                 "перезапуск службы"]
+    assert out["quic"]["mode"] == "force"  # в моке mode не задан, force default
 
 
 def test_diagnostics_routes_registered():

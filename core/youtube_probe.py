@@ -23,6 +23,7 @@ import struct
 import subprocess
 import tempfile
 import time
+import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Optional
@@ -39,6 +40,14 @@ CHROME_CANDIDATES = [
 
 MEDIA_SUFFIX = "googlevideo.com"
 DOH_TEMPLATE = "https://chrome.cloudflare-dns.com/dns-query"
+DOH_PROVIDERS = (
+    ("Cloudflare", "https://chrome.cloudflare-dns.com/dns-query"),
+    ("Google", "https://dns.google/dns-query"),
+    ("Quad9", "https://dns.quad9.net/dns-query"),
+)
+_DNS_CHOICE: Optional[dict] = None
+_DNS_CHOICE_TS = 0.0
+DNS_CHOICE_TTL = 60.0
 SKIP_ERRORS = {"net::ERR_ABORTED", "net::ERR_BLOCKED_BY_CLIENT"}
 
 
@@ -340,11 +349,74 @@ QUALITY_JS = """(() => {
 })()"""
 
 
-def _write_profile_prefs(profile: Path) -> None:
+def _doh_ok(template: str, timeout: float = 4.0) -> bool:
+    try:
+        url = template + "?name=www.youtube.com&type=A"
+        req = urllib.request.Request(
+            url, headers={"Accept": "application/dns-json",
+                          "User-Agent": "Zapret2GUI-diagnostics"})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            data = json.loads(r.read(4096).decode("utf-8", "replace"))
+        return int(data.get("Status", 1)) == 0 and bool(data.get("Answer"))
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _system_dns_ok() -> bool:
+    try:
+        for host in ("www.youtube.com", "redirector.googlevideo.com"):
+            socket.getaddrinfo(host, 443, socket.AF_INET, socket.SOCK_STREAM)
+        return True
+    except OSError:
+        return False
+
+
+def choose_dns(force: bool = False) -> dict:
+    """Какой DNS использовать в тестовом окне.
+
+    Сначала системный (он уже работает в обычном браузере пользователя);
+    если системный не резолвит YouTube — пробуем DoH Cloudflare → Google →
+    Quad9, иначе оставляем системный с пометкой. Раньше профиль жёстко
+    включал только Cloudflare DoH: при его блокировке окно падало с
+    ERR_NAME_NOT_RESOLVED, хотя обычный браузер работал.
+    """
+    global _DNS_CHOICE, _DNS_CHOICE_TS
+    now = time.monotonic()
+    if not force and _DNS_CHOICE is not None and now - _DNS_CHOICE_TS < DNS_CHOICE_TTL:
+        return dict(_DNS_CHOICE)
+    choice: Optional[dict] = None
+    if _system_dns_ok():
+        choice = {"mode": "system", "template": "", "provider": "системный DNS",
+                  "note": "системный DNS резолвит YouTube — DoH в окне не навязываем"}
+    else:
+        for name, template in DOH_PROVIDERS:
+            if _doh_ok(template):
+                choice = {"mode": "doh", "template": template, "provider": name,
+                          "note": f"DoH {name}: системный DNS не резолвит YouTube"}
+                break
+    if choice is None:
+        choice = {"mode": "system", "template": "", "provider": "системный DNS",
+                  "note": "DoH недоступен и системный DNS не проверился — "
+                          "пробуем как есть"}
+    _DNS_CHOICE, _DNS_CHOICE_TS = dict(choice), now
+    return choice
+
+
+def _write_profile_prefs(profile: Path) -> dict:
+    """Записать Preferences профиля под выбранный DNS. Вернуть выбор."""
     default = profile / "Default"
     default.mkdir(parents=True, exist_ok=True)
-    prefs = {"dns_over_https": {"mode": "secure", "templates": DOH_TEMPLATE}}
+    dns = choose_dns()
+    # Постоянный профиль (logs/yt_quic_profile) может хранить старый жёсткий
+    # DoH. Поэтому пишем явный выбор всегда, а не только для DoH: иначе
+    # выученный ранее Cloudflare останется даже после fallback на системный.
+    if dns.get("mode") == "doh" and dns.get("template"):
+        prefs = {"dns_over_https": {"mode": "secure",
+                                    "templates": dns["template"]}}
+    else:
+        prefs = {"dns_over_https": {"mode": "off", "templates": ""}}
     (default / "Preferences").write_text(json.dumps(prefs), encoding="utf-8")
+    return dns
 
 
 def _launch(browser: str, profile: Path, force_hosts: list[str]) -> tuple[subprocess.Popen, int]:
@@ -436,13 +508,13 @@ def _run_pass(browser: str, url: str, *, window_s: float, quality: str,
               progress: Optional[Callable[[str], None]] = None) -> dict:
     """Один прогон. discover_s>0 — только сбор медиа-хостов, без метрик."""
     profile = Path(tempfile.mkdtemp(prefix="z2yt-"))
-    _write_profile_prefs(profile)
+    dns = _write_profile_prefs(profile)
     proc: Optional[subprocess.Popen] = None
     cdp: Optional[CDP] = None
     out: dict = {"media_hosts": [], "samples": [], "byte_events": [],
                  "request_errors": {}, "error": "",
                  "player": {}, "media_bytes": 0, "discovered": [],
-                 "protocols": {}, "remote_ips": []}
+                 "protocols": {}, "remote_ips": [], "dns": dns}
     try:
         proc, port = _launch(browser, profile, force_hosts)
         cdp = CDP(_devtools_ws(port))
@@ -594,8 +666,11 @@ def open_quic_session(video_id: str, profile_dir: Path, *, hosts: list[str],
     browser = browser or find_browser()
     profile = Path(profile_dir)
     profile.mkdir(parents=True, exist_ok=True)
+    dns = _write_profile_prefs(profile)
     if progress:
         progress("запуск браузера")
+        if dns.get("mode") == "doh":
+            progress(f"DNS окна: DoH {dns.get('provider')}")
     proc, port = _launch(browser, profile, hosts[:8])
     try:
         _devtools_ws(port, wait_s=30.0)
@@ -615,15 +690,61 @@ def open_quic_session(video_id: str, profile_dir: Path, *, hosts: list[str],
             pass
     except Exception:
         pass
+    auto_accept = _nudge_page(port)
     return {"pid": int(getattr(proc, "pid", 0) or 0), "port": port,
-            "url": url, "hosts": list(hosts), "profile": str(profile)}
+            "url": url, "hosts": list(hosts), "profile": str(profile),
+            "dns": dns, "auto_accept": auto_accept}
+
+
+def _nudge_page(port: int, timeout: float = 5.0) -> bool:
+    """Poke consent/autoplay in the just-opened window (best-effort).
+
+    Чистый профиль может встретить consent-страницу или не запустить
+    автоплей: тогда QUIC-окно выглядит «не работает», хотя транспорт жив.
+    """
+    cdp = None
+    try:
+        cdp = CDP(_devtools_ws(port, wait_s=8.0))
+        targets = cdp.wait(cdp.send("Target.getTargets"),
+                           time.monotonic() + 8) or {}
+        pages = [t for t in (targets.get("targetInfos") or [])
+                 if t.get("type") == "page" and "watch" in (t.get("url") or "")]
+        if not pages:
+            return False
+        tid = pages[-1]["targetId"]
+        info = cdp.wait(cdp.send("Target.attachToTarget",
+                                 {"targetId": tid, "flatten": True}),
+                        time.monotonic() + 8)
+        sid = info["sessionId"]
+        for method in ("Page.enable", "Runtime.enable"):
+            cdp.wait(cdp.send(method, {}, sid), time.monotonic() + 5)
+        end = time.monotonic() + timeout
+        nudged = False
+        while time.monotonic() < end:
+            cdp.pump(min(end, time.monotonic() + 0.5))
+            try:
+                if cdp.eval_js(sid, CONSENT_JS, user_gesture=True):
+                    nudged = True
+                cdp.eval_js(sid, ENSURE_PLAY_JS, user_gesture=True)
+            except Exception:  # noqa: BLE001
+                pass
+            time.sleep(0.7)
+        return nudged
+    except Exception:  # noqa: BLE001
+        return False
+    finally:
+        if cdp is not None:
+            try:
+                cdp.close()
+            except Exception:  # noqa: BLE001
+                pass
 
 
 def sample_session(port: int, seconds: float = 12.0) -> dict:
     """Снять с уже открытого окна протоколы и адреса медиа (для проверки QUIC)."""
     out: dict = {"protocols": {}, "remote_ips": [], "media_bytes": 0,
                  "media_requests": 0, "hosts": [], "per_host": {},
-                 "error": ""}
+                 "request_errors": {}, "error": ""}
     cdp = None
     try:
         cdp = CDP(_devtools_ws(port, wait_s=10.0))
@@ -683,6 +804,11 @@ def sample_session(port: int, seconds: float = 12.0) -> dict:
                         ph = out["per_host"].get(rid_host.get(rid, ""))
                         if ph is not None:
                             ph["bytes"] += n
+                elif method == "Network.loadingFailed":
+                    err = str(params.get("errorText") or "")
+                    if err:
+                        out["request_errors"][err] = (
+                            out["request_errors"].get(err, 0) + 1)
         out["media_requests"] = len(media_ids)
     except Exception as e:  # noqa: BLE001
         out["error"] = f"{type(e).__name__}: {e}"

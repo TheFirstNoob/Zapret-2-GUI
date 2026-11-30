@@ -1,27 +1,11 @@
-"""Тестовые API пробников YouTube: узлы кэшей и QUIC-сессия."""
+"""Тестовые API пробников YouTube: QUIC-сессия."""
 import time
 
-from server import api_youtube_nodes as nodes_api
 from server import api_youtube_quic as quic_api
 
 
 class _Ctx:
     pass
-
-
-def test_nodes_scan_rejects_bad_target(monkeypatch) -> None:
-    out = nodes_api.youtube_nodes_scan(_Ctx(), {"target": "https://youtube.com"})
-    assert out["status"] == "error"
-
-
-def test_nodes_scan_ok(monkeypatch) -> None:
-    monkeypatch.setattr(nodes_api.youtube_nodes, "scan_pool",
-                        lambda pool, **kw: {"pool": pool, "nodes": [], "alive": 0,
-                                            "dead": 0, "mode": "all_dead",
-                                            "note": "нет", "hosts_suggest": []})
-    out = nodes_api.youtube_nodes_scan(_Ctx(), {"target": "rr2---sn-abc-x.googlevideo.com"})
-    assert out["status"] == "ok"
-    assert out["result"]["pool"] == "sn-abc-x"
 
 
 def test_quic_start_rejects_bad_url(monkeypatch) -> None:
@@ -108,3 +92,34 @@ def test_manual_hosts_normalization() -> None:
     assert quic_api._manual_hosts({"hosts": "a.example.com, rr4---sn-z.googlevideo.com"}) == [
         "rr4---sn-z.googlevideo.com"]
     assert quic_api._manual_hosts({}) == []
+
+
+def test_quic_plain_mode_without_force(monkeypatch, tmp_path) -> None:
+    seen = {"hosts": None}
+    monkeypatch.setattr(quic_api, "get_root_dir", lambda: tmp_path)
+
+    def _open(vid, prof, **kw):
+        seen["hosts"] = list(kw.get("hosts") or [])
+        return {"pid": 1, "port": 1, "url": "u", "hosts": seen["hosts"],
+                "profile": str(prof)}
+
+    monkeypatch.setattr(quic_api.youtube_probe, "open_quic_session", _open)
+    monkeypatch.setattr(quic_api.youtube_probe, "sample_session",
+                        lambda port, seconds=12.0: {"protocols": {"http/2": 4},
+                                                    "remote_ips": ["1.2.3.4"],
+                                                    "media_bytes": 100, "error": ""})
+    monkeypatch.setattr(quic_api.youtube_probe, "close_quic_session", lambda prof: None)
+    out = quic_api.youtube_quic_start(_Ctx(), {"url": "https://youtu.be/-Td4It4H_Uc",
+                                               "force": False})
+    assert out["status"] == "ok"
+    for _ in range(50):
+        st = quic_api.youtube_quic_status(_Ctx())
+        if st["state"] in ("done", "error"):
+            break
+        time.sleep(0.05)
+    st = quic_api.youtube_quic_status(_Ctx())
+    assert st["state"] == "done", st
+    assert seen["hosts"] == []
+    assert st["result"]["mode"] == "plain"
+    assert st["result"]["force_quic"] is False
+    assert st["result"]["h3_share"] == 0.0

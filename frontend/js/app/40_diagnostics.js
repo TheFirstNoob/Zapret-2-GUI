@@ -13,81 +13,30 @@ const DiagnosticsPage = {
       $('discordFixEnableBtn').addEventListener('click', () => this.discordFixEnable('full'));
       $('discordFixRotateBtn').addEventListener('click', () => this.discordFixRotate());
       $('discordFixDisableBtn').addEventListener('click', () => this.discordFixDisable());
-      $('ydStartBtn').addEventListener('click', () => this.youtubeDeliveryStart());
-      $('ydCancelBtn').addEventListener('click', () => this.youtubeDeliveryCancel());
-      $('ynScanBtn').addEventListener('click', () => this.youtubeNodesScan());
-      $('yqStartBtn').addEventListener('click', () => this.youtubeQuicStart());
+      $('yqStartBtn').addEventListener('click', () => this.youtubeQuicStart(true));
+      $('yqPlainBtn').addEventListener('click', () => this.youtubeQuicStart(false));
       $('yqCloseBtn').addEventListener('click', () => this.youtubeQuicClose());
       $('yrmBtn').addEventListener('click', () => this.youtubeReportMappingCheck());
       $('ydiagBtn').addEventListener('click', () => this.youtubeDiagnosticsStart());
-      $('yqbStartBtn').addEventListener('click', () => this.youtubeQuicBatteryStart());
-      $('yqbCancelBtn').addEventListener('click', () => this.youtubeQuicBatteryCancel());
     }
     const preset = MainPage._configLoaded && ($('strategySelect').value || MainPage._savedProfile);
     const presetLabel = $('youtubePreset');
-    presetLabel.textContent = preset ? 'Пресет: ' + preset : '';
+    presetLabel.textContent = preset ? 'Выбранный пресет: ' + preset : '';
     presetLabel.hidden = !preset;
     this.discordFixLoad();
-    this.youtubeDeliveryLoad();
     this.youtubeQuicLoad();
-    this.youtubeQuicBatteryLoad();
     this.youtubeDiagnosticsLoad();
+    this.youtubeBrowserLoad();
   },
 
-  // ── Тест: узлы кэшей пула ────────────────────────────────
-  async youtubeNodesScan() {
-    const target = ($('ynTarget').value || '').trim();
-    if (!target) { showToast('Вставьте ссылку или имя пула', 'warn'); return; }
-    $('ynScanBtn').disabled = true;
-    $('ynScanBtn').textContent = 'Проверяю…';
-    $('ynStatus').textContent = 'Проверяю узлы пула (до ~10 с)…';
-    try {
-      const r = await apiPost('/youtube-nodes/scan', { target });
-      if (r.status !== 'ok') throw new Error(r.message || 'ошибка');
-      const res = r.result || {};
-      const rows = (res.nodes || []).map(n =>
-        '<tr><td>' + n.index + '</td><td>' + (n.ip || '—') +
-        '</td><td>' + (n.tcp ? 'OK' : '—') +
-        '</td><td>' + (n.tls ? 'OK' : '—') +
-        '</td><td>' + (n.http80 ? 'OK' : '—') + '</td></tr>');
-      $('ynTableBody').innerHTML = rows.join('');
-      $('ynNote').textContent = 'Пул ' + (res.pool || '?') + ': ' + (res.note || '') +
-        ' (живых по TLS: ' + (res.alive || 0) + ' из ' + ((res.nodes || []).length) + ')';
-      const lines = res.hosts_suggest || [];
-      $('ynHosts').hidden = !lines.length;
-      $('ynHosts').textContent = lines.length ? lines.join('\n') : '';
-      $('ynResults').hidden = false;
-      const dnsFailed = res.dns_failed || 0;
-      let status;
-      if (res.mode === 'no_dns') {
-        status = 'Google DoH не вернул IPv4-адреса (' + dnsFailed + ' из ' +
-          ((res.nodes || []).length) + '): это не мёртвый пул — проверьте DNS/VPN/hosts.';
-      } else if (res.mode === 'all_alive') {
-        status = 'Все узлы пула отвечают по TLS — hosts не нужен.';
-      } else if (lines.length) {
-        status = 'Часть узлов жива. Строки hosts — кандидаты: применить вручную и проверить в браузере.';
-      } else if (res.mode === 'tls_blocked') {
-        status = 'TCP есть, TLS не проходит на всех узлах: hosts не поможет — нужен QUIC или другой маршрут.';
-      } else {
-        status = 'Весь пул недоступен по TCP: hosts не поможет — нужен другой маршрут.';
-      }
-      $('ynStatus').textContent = status;
-    } catch (e) {
-      $('ynStatus').textContent = 'Ошибка: ' + String(e.message || e);
-    } finally {
-      $('ynScanBtn').disabled = false;
-      $('ynScanBtn').textContent = 'Проверить узлы';
-    }
-  },
-
-  // ── Тест: Edge + принудительный QUIC ─────────────────────
+  // ── Открытие YouTube в отдельном окне ───────────────────
   _yqTimer: null,
 
   async youtubeQuicLoad() {
     try {
       const r = await apiGet('/youtube-quic/status');
       const active = r.state === 'starting' || r.state === 'running';
-      $('yqStartBtn').disabled = active;
+      $('yqStartBtn').disabled = $('yqPlainBtn').disabled = active;
       if (r.state === 'done') {
         const res = r.result || {};
         const h3 = res.h3_share;
@@ -95,16 +44,22 @@ const DiagnosticsPage = {
         const bytes = mc.media_bytes || 0;
         let detail = '';
         if (h3 != null) {
-          detail += ' · QUIC: ' + Math.round(h3 * 100) + '%';
-          if (!h3) detail += ' (не подтверждён — проверьте Protocol в F12)';
+          detail += h3 ? ' · QUIC: ' + Math.round(h3 * 100) + '%' : ' · QUIC не подтверждён';
         }
         if (bytes) detail += ' · медиа ' + (bytes / 1048576).toFixed(1) + ' МБ';
-        $('yqStatus').textContent = 'Окно открыто: ' +
-          (res.url ? res.url : '') + ' · порт ' + (res.port ? res.port : '?') + detail;
+        const errs = (mc && mc.request_errors) || {};
+        if (errs['net::ERR_NAME_NOT_RESOLVED']) {
+          detail += ' · DNS в отдельном окне не сработал — проверьте VPN или Secure DNS';
+        }
+        const modeLabel = res.mode === 'plain' ? 'без принудительного QUIC'
+          : res.mode === 'hosts' ? 'с заданными хостами' : 'с принудительным QUIC';
+        $('yqStatus').textContent = 'Окно открыто ' + modeLabel + detail;
       } else if (r.state === 'error') {
         $('yqStatus').textContent = 'Ошибка: ' + (r.error || 'неизвестно');
       } else if (active) {
         $('yqStatus').textContent = 'Идёт: ' + (r.phase || '…');
+      } else {
+        $('yqStatus').textContent = 'Окно не открыто.';
       }
       if (active && !this._yqTimer) {
         this._yqTimer = setInterval(() => this.youtubeQuicLoad(), 1500);
@@ -118,18 +73,19 @@ const DiagnosticsPage = {
     }
   },
 
-  async youtubeQuicStart() {
+  async youtubeQuicStart(force = true) {
     const url = ($('yqUrl').value || '').trim();
     if (!url) { showToast('Укажите ссылку на ролик', 'warn'); return; }
-    $('yqStartBtn').disabled = true;
+    $('yqStartBtn').disabled = $('yqPlainBtn').disabled = true;
     $('yqStatus').textContent = 'Запускаю…';
     try {
-      const r = await apiPost('/youtube-quic/start', { url });
+      const r = await apiPost('/youtube-quic/start', { url, force });
       if (r.status !== 'ok') throw new Error(r.message || 'ошибка');
-      showToast('Открываю окно с принудительным QUIC', 'ok');
+      showToast(force ? 'Открываю окно с принудительным QUIC'
+                      : 'Открываю окно без принудительного QUIC', 'ok');
     } catch (e) {
       showToast('Не удалось запустить: ' + String(e.message || e), 'error');
-      $('yqStartBtn').disabled = false;
+      $('yqStartBtn').disabled = $('yqPlainBtn').disabled = false;
     }
     this.youtubeQuicLoad();
   },
@@ -165,6 +121,69 @@ const DiagnosticsPage = {
     }
   },
 
+  // ── QUIC в браузере: адреса флагов для копирования ──────
+  _yqbrBrowsers: [],
+
+  async youtubeBrowserLoad() {
+    try {
+      const r = await apiGet('/youtube-browser/info');
+      this._yqbrBrowsers = r.browsers || [];
+    } catch (e) {
+      this._yqbrBrowsers = [];
+    }
+    const fallback = [
+      { key: 'chrome', name: 'Google Chrome', flag_state: 'unknown',
+        flags: 'chrome://flags/#enable-quic' },
+      { key: 'edge', name: 'Microsoft Edge', flag_state: 'unknown',
+        flags: 'edge://flags/#enable-quic' },
+      { key: 'operagx', name: 'Opera GX', flag_state: 'unknown',
+        flags: 'opera://flags/#enable-quic' },
+    ];
+    const items = this._yqbrBrowsers.length ? this._yqbrBrowsers : fallback;
+    const states = { enabled: 'флаг включён', disabled: 'флаг выключен',
+                     default: 'флаг не менялся', unknown: '' };
+    const list = $('yqbrList');
+    list.innerHTML = '';
+    for (const b of items) {
+      const row = document.createElement('div');
+      row.className = 'yqbr-row';
+      const name = document.createElement('span');
+      name.className = 'yqbr-name';
+      name.textContent = b.name + (b.is_default ? ' — основной' : '') +
+        (states[b.flag_state] ? ' — ' + states[b.flag_state] : '');
+      const code = document.createElement('code');
+      code.className = 'yqbr-code';
+      code.textContent = b.flags;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn btn-sm';
+      btn.textContent = 'Копировать';
+      btn.addEventListener('click', () => this.youtubeBrowserCopy(b.flags));
+      row.append(name, code, btn);
+      list.appendChild(row);
+    }
+  },
+
+  async youtubeBrowserCopy(text) {
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(text);
+      ok = true;
+    } catch (e) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { ok = document.execCommand('copy'); } catch (e2) { ok = false; }
+      ta.remove();
+    }
+    const st = $('yqbrStatus');
+    st.hidden = false;
+    st.textContent = ok
+      ? 'Скопировано: ' + text + ' — вставьте в адресную строку (Ctrl+L), включите enable-quic → Enabled, перезапустите браузер.'
+      : 'Не удалось скопировать. Введите вручную: ' + text;
+  },
+
   // ── Отчёт одной кнопкой (сбор логов для отправки) ───────
   _ydiagTimer: null,
 
@@ -178,15 +197,14 @@ const DiagnosticsPage = {
       } else if (r.state === 'done') {
         const res = r.result || {};
         const h3 = res.h3_share;
-        $('ydiagStatus').textContent = 'Готово' +
-          (h3 != null ? ', h3: ' + Math.round(h3 * 100) + '%' : '') +
-          ' · файл: ' + (r.log || '—');
+        $('ydiagStatus').textContent = 'Отчёт готов' +
+          (h3 != null ? ' · QUIC: ' + Math.round(h3 * 100) + '%' : '');
         $('ydiagPath').hidden = !r.log;
         $('ydiagPath').textContent = r.log ? 'Отправьте этот файл: ' + r.log : '';
       } else if (r.state === 'error') {
         $('ydiagStatus').textContent = 'Ошибка: ' + (r.error || 'неизвестно');
       } else {
-        $('ydiagStatus').textContent = 'Не запускалось.';
+        $('ydiagStatus').textContent = 'Отчёт не собран.';
       }
       if (active && !this._ydiagTimer) {
         this._ydiagTimer = setInterval(() => this.youtubeDiagnosticsLoad(), 1500);
@@ -213,75 +231,6 @@ const DiagnosticsPage = {
       $('ydiagBtn').disabled = false;
     }
     this.youtubeDiagnosticsLoad();
-  },
-
-  // ── Тест: QUIC-батарея (native vs обход, сбор логов) ─────
-  _yqbTimer: null,
-
-  async youtubeQuicBatteryLoad() {
-    try {
-      const r = await apiGet('/youtube-quic-battery/status');
-      const active = r.state === 'starting' || r.state === 'running';
-      $('yqbStartBtn').disabled = active;
-      if (active) {
-        $('yqbStatus').textContent = 'Идёт: ' + (r.phase || '…');
-      } else if (r.state === 'done' || r.state === 'cancelled') {
-        const res = r.result || {};
-        $('yqbStatus').textContent = r.state === 'cancelled'
-          ? 'Проверка отменена. Лог: ' + (r.log || '—')
-          : 'Готово. Лог: ' + (r.log || '—');
-        const nativeMeasured = res.native_total > 0;
-        $('yqbNative').textContent = nativeMeasured
-          ? (res.native_ok != null ? res.native_ok : '—') : 'не измерен';
-        $('yqbNativeTotal').textContent = nativeMeasured ? res.native_total : '—';
-        $('yqbBypass').textContent = res.bypass_ok != null ? res.bypass_ok : '—';
-        $('yqbBypassTotal').textContent = res.bypass_total != null ? res.bypass_total : '—';
-        $('yqbVerdict').textContent = (res.verdict && res.verdict.text) || '';
-        $('yqbLogPath').hidden = !r.log;
-        $('yqbLogPath').textContent = r.log ? 'Лог: ' + r.log : '';
-        $('yqbResults').hidden = false;
-      } else if (r.state === 'error') {
-        $('yqbStatus').textContent = 'Ошибка: ' + (r.error || 'неизвестно');
-      } else {
-        $('yqbStatus').textContent = 'Не запускалась.';
-      }
-      if (active && !this._yqbTimer) {
-        this._yqbTimer = setInterval(() => this.youtubeQuicBatteryLoad(), 1500);
-      }
-      if (!active && this._yqbTimer) {
-        clearInterval(this._yqbTimer);
-        this._yqbTimer = null;
-      }
-    } catch (e) {
-      $('yqbStatus').textContent = 'Не удалось прочитать состояние: ' + String(e.message || e);
-    }
-  },
-
-  async youtubeQuicBatteryStart() {
-    const url = ($('yqbUrl').value || '').trim();
-    $('yqbStartBtn').disabled = true;
-    $('yqbStatus').textContent = 'Запускаю…';
-    $('yqbResults').hidden = true;
-    try {
-      const r = await apiPost('/youtube-quic-battery/start', { url });
-      if (r.status !== 'ok') throw new Error(r.message || 'ошибка');
-      showToast('Проверка QUIC запущена: служба будет кратко остановлена', 'ok');
-    } catch (e) {
-      showToast('Не удалось запустить: ' + String(e.message || e), 'error');
-      $('yqbStartBtn').disabled = false;
-    }
-    this.youtubeQuicBatteryLoad();
-  },
-
-  async youtubeQuicBatteryCancel() {
-    try {
-      const r = await apiPost('/youtube-quic-battery/cancel', {});
-      if (r.status !== 'ok') throw new Error(r.message || 'ошибка');
-      showToast('Отмена проверки', 'warn');
-    } catch (e) {
-      showToast('Не удалось отменить: ' + String(e.message || e), 'error');
-    }
-    this.youtubeQuicBatteryLoad();
   },
 
   async run() {
@@ -399,111 +348,6 @@ const DiagnosticsPage = {
       document.body.removeChild(ta);
     }
   },
-  // ── Проверка доставки YouTube ───────────────────────────
-  _ydTimer: null,
-
-  _ydBusy(on) {
-    const start = $('ydStartBtn');
-    const cancel = $('ydCancelBtn');
-    if (start) start.disabled = !!on;
-    if (start) start.textContent = on ? 'Проверяю…' : 'Сравнить воспроизведение';
-    if (cancel) cancel.hidden = !on;
-    App.setTestActive(!!on);
-  },
-
-  _ydRender(job) {
-    const status = $('ydStatus');
-    if (!job || job.state === 'idle') {
-      status.textContent = 'Проверка не запускалась.';
-      return;
-    }
-    if (job.state === 'starting' || job.state === 'running') {
-      status.textContent = 'Идёт проверка: ' + (job.phase || '…');
-      return;
-    }
-    if (job.state === 'error') {
-      status.textContent = 'Ошибка: ' + (job.error || 'неизвестно');
-      return;
-    }
-    if (job.state === 'cancelled') {
-      status.textContent = 'Проверка отменена.';
-      return;
-    }
-    const ref = job.reference || null;
-    const prob = job.problem || null;
-    const cmp = job.comparison || null;
-    const rows = [];
-    for (const [label, run] of [['Рабочий', ref], ['Проблемный', prob]]) {
-      if (!run) continue;
-      const m = run.metrics || {};
-      rows.push('<tr><td>' + label + '</td><td>' + (m.startup_ms == null ? '—' : Math.round(m.startup_ms) + ' мс') +
-        '</td><td>' + Math.round((m.advancement || 0) * 100) + '%</td><td>' + (m.stalls || 0) +
-        '</td><td>' + (m.buffer_ahead_min_s == null ? '—' : m.buffer_ahead_min_s + ' с') +
-        '</td><td>' + (m.resolution_max || '—') + '</td><td>' + ((run.verdict || {}).label || '—') + '</td></tr>');
-    }
-    $('ydTableBody').innerHTML = rows.join('');
-    const cmpEl = $('ydCompare');
-    cmpEl.className = 'yd-compare yd-' + ((cmp || {}).code || 'incomplete');
-    cmpEl.textContent = (cmp || {}).label ? (cmp.label + ': ' + (cmp.text || '')) : '';
-    $('ydResults').hidden = false;
-    status.textContent = 'Готово. Трафик: ' +
-      Math.round(((ref && ref.metrics ? ref.metrics.traffic_mb : 0) + (prob && prob.metrics ? prob.metrics.traffic_mb : 0)) * 10) / 10 + ' МБ.';
-  },
-
-  async youtubeDeliveryLoad() {
-    try {
-      const r = await apiGet('/youtube-delivery/status');
-      const active = r.state === 'starting' || r.state === 'running';
-      this._ydBusy(active);
-      this._ydRender(r);
-      if (active && !this._ydTimer) {
-        this._ydTimer = setInterval(() => this.youtubeDeliveryLoad(), 1500);
-      }
-      if (!active && this._ydTimer) {
-        clearInterval(this._ydTimer);
-        this._ydTimer = null;
-      }
-    } catch (e) {
-      $('ydStatus').textContent = 'Не удалось прочитать состояние: ' + String(e.message || e);
-    }
-  },
-
-  async youtubeDeliveryStart() {
-    if (App.testActive) {
-      showToast('Идёт другая проверка - дождитесь завершения', 'warn');
-      return;
-    }
-    const reference = ($('ydReferenceUrl').value || '').trim();
-    const problem = ($('ydProblemUrl').value || '').trim();
-    if (!reference || !problem) {
-      showToast('Укажите обе ссылки', 'warn');
-      return;
-    }
-    $('ydResults').hidden = true;
-    this._ydBusy(true);
-    try {
-      const r = await apiPost('/youtube-delivery/start', {
-        reference_url: reference, problem_url: problem,
-      });
-      if (r.status !== 'ok') throw new Error(r.message || 'ошибка');
-      showToast('Проверка запущена', 'ok');
-    } catch (e) {
-      showToast('Не удалось запустить: ' + String(e.message || e), 'error');
-      this._ydBusy(false);
-    }
-    this.youtubeDeliveryLoad();
-  },
-
-  async youtubeDeliveryCancel() {
-    try {
-      await apiPost('/youtube-delivery/cancel', {});
-      showToast('Отмена запрошена', 'warn');
-    } catch (e) {
-      showToast('Не удалось отменить: ' + String(e.message || e), 'error');
-    }
-    this.youtubeDeliveryLoad();
-  },
-
   async discordFixLoad() {
     try {
       const r = await apiGet('/discord-fix/status');

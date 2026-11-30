@@ -111,14 +111,6 @@
         <!-- ═══ Главная ═══ -->
         <section id="page-main" class="page active">
 
-            <div id="discordFixNotice" class="notice notice-warn" hidden>
-              <span><b>Discord/Cloudflare не работает после 18.11.2026?</b> Временный обход уже встроен — можно включить здесь.</span>
-              <span class="row-actions">
-                <button class="btn btn-sm btn-warn" id="discordFixNoticeEnableBtn">Включить лёгкий hosts-обход</button>
-                <button class="btn btn-sm" id="discordFixNoticeMoreBtn">Подробнее</button>
-              </span>
-            </div>
-
             <div id="conflictBanner" class="notice notice-fail" hidden>
               <span>Одновременно запущены Zapret 1 и Zapret 2 - обход не будет работать. Остановите Zapret 1 вручную.</span>
             </div>
@@ -346,6 +338,15 @@
 
                 <div class="param-row">
                   <div class="param-main">
+                    <div class="param-title">YouTube TCP-сегмент<button type="button" class="param-help" aria-label="Пояснение: YouTube TCP-сегмент" data-popover-title="YouTube TCP-сегмент (эксперимент)" data-popover="Добавляет в текущую выбранную стратегию отдельный профиль для googlevideo.com TCP/443: ранний захват по кэшу имени, wssize + компенсация ACK и штатный fake/multisplit. Работает с любой стратегией из списка. Это дополнение к QUIC, а не замена: на проблемных сетях видео идёт только по QUIC, поэтому без включённого QUIC сегмент не поможет. Включайте, если YouTube не грузит, а остальное работает; после включения перезапустите обход.">?</button><span class="param-tag">wssize</span></div>
+                    <div class="param-desc">Экспериментальный TCP/443-профиль для googlevideo; только вместе с включённым QUIC.</div>
+                    <div class="param-hint">Применится после перезапуска. Без QUIC не поможет — это дополнение, а не замена.</div>
+                  </div>
+                  <div class="param-ctl"><label class="switch"><input type="checkbox" id="toggleYoutubeWs"><span class="switch-track"><span class="switch-knob"></span></span></label></div>
+                </div>
+
+                <div class="param-row">
+                  <div class="param-main">
                     <div class="param-title">Авто-список<button type="button" class="param-help" aria-label="Пояснение: авто-список" data-popover-title="Авто-список" data-popover="Zapret сам добавит домен в обход, когда заметит блокировку. Дело добровольное: помогает самому добирать новые блокировки. Особенно полезен для стратегии auto.">?</button><span class="param-tag">Auto Hostlist</span></div>
                     <div class="param-desc">Автоматически добавлять заблокированные домены в обход.</div>
                   </div>
@@ -500,6 +501,29 @@
 
         <!-- ═══ Проверка системы ═══ -->
         <section id="page-diagnostics" class="page">
+          <details class="panel panel-details diag-tips" id="diagHelp">
+            <summary class="panel-title panel-summary">
+              <span class="banner-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg></span>
+              Если что-то не работает
+            </summary>
+            <div class="stack">
+              <div class="diag-tip">
+                <b>YouTube открывается, а ролик не идёт</b>
+                <span>Попробуйте «Открыть с QUIC» в карточке YouTube ниже. Если не помогает — включите «YouTube TCP-сегмент» в «Параметрах запуска» на Главной (любая штатная стратегия) и перезапустите обход. Важно: сегмент — дополнение к QUIC, а не замена. На проблемных сетях видео идёт только по QUIC, поэтому без включённого QUIC он не поможет.</span>
+              </div>
+              <section id="yqbrPanel" aria-labelledby="yqbrTitle">
+                <h3 class="panel-title" id="yqbrTitle">QUIC в вашем браузере<button type="button" class="param-help" aria-label="Пояснение: QUIC в браузере" data-popover-title="QUIC в вашем браузере" data-popover="Скопируйте адрес флагов для своего браузера и вставьте его в адресную строку (Ctrl+L). Включите enable-quic → Enabled и перезапустите браузер. Программа сама не меняет флаги, профиль или настройки.">?</button></h3>
+                <div class="diag-idle-note">Показаны все найденные браузеры — включайте QUIC в том, которым смотрите YouTube. Скопируйте адрес → вставьте в адресную строку (Ctrl+L) → включите <code>enable-quic</code> → <b>Enabled</b> → перезапустите браузер.</div>
+                <div id="yqbrList" class="yqbr-list"><div class="diag-idle-note">Ищу установленные браузеры…</div></div>
+                <div class="diag-idle-note" id="yqbrStatus" hidden></div>
+              </section>
+              <div class="diag-tip">
+                <b>Discord / Cloudflare</b>
+                <span>Если не загружается контент, выберите «Лёгкий (hosts)» в блоке Discord ниже. Если не работает голос, попробуйте «UDP-длина» в Discord Voice или смените голосовой регион.</span>
+              </div>
+            </div>
+          </details>
+
           <div class="panel" id="diagPanel">
             <div class="card-head">
               <div class="head-icon">
@@ -516,7 +540,7 @@
             </div>
 
             <div class="diag-idle" id="diagIdle">
-              <div class="diag-idle-title">Комплексный тест окружения и сети</div>
+              <div class="diag-idle-title">Проверка окружения и сети</div>
               <div class="diag-checklist">
                 <span class="check-pill">Права администратора</span>
                 <span class="check-pill">Конфликт Zapret 1</span>
@@ -525,7 +549,7 @@
                 <span class="check-pill">YouTube & Discord</span>
                 <span class="check-pill">Тип блокировки</span>
               </div>
-              <div class="diag-idle-note">Тест выявит проблемы окружения и сети. Нажмите «Проверить» в шапке.</div>
+              <div class="diag-idle-note">Нажмите «Проверить», чтобы узнать, на каком этапе возникла проблема.</div>
             </div>
 
             <div class="diag-loading" id="diagLoading" hidden>
@@ -572,7 +596,7 @@
               <div class="head-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m8 5 12 7-12 7Z"/></svg>
               </div>
-              <h2 class="head-title" id="youtubeTitle">YouTube<button type="button" class="param-help" aria-label="Пояснение: раздел YouTube" data-popover-title="YouTube: обход и диагностика" data-popover="Главное действие — открыть проблемный ролик в отдельном окне Edge с принудительным QUIC: транспорт идёт по HTTP/3, аккаунт и профиль не нужны. Если поток остановился после старта (например, на 19–30 секунде) — причина не установлена: возможны сбой cache-fill, шейпинг или неудачный переход на резерв; обход DPI это не гарантированно лечит. HTTP 403 на videoplayback чаще всего означает несовпадение IP между страницей и медиа (VPN/сплит) либо слишком агрессивный desync. Остальные инструменты — в «Диагностике и сборе логов».">?</button></h2>
+              <h2 class="head-title" id="youtubeTitle">YouTube</h2>
               <span class="meta" id="youtubePreset" hidden></span>
             </header>
 
@@ -583,121 +607,39 @@
                 </label>
                 <div class="yd-actions">
                   <button type="button" class="btn btn-primary" id="yqStartBtn">Открыть с QUIC</button>
+                  <button type="button" class="btn" id="yqPlainBtn">Открыть как браузер</button>
                   <button type="button" class="btn" id="yqCloseBtn">Закрыть окно</button>
                 </div>
               </div>
-              <div class="diag-idle-note" id="yqHint">Откроется отдельное окно Edge без входа в аккаунт; QUIC принудительно для всех хостов — поиск медиа-хостов не нужен.<button type="button" class="param-help" aria-label="Пояснение: как это работает" data-popover-title="Как это работает" data-popover="Открывает ролик в отдельном окне Edge с --origin-to-force-quic-on=*:443: медиа принудительно идёт по QUIC. Окно с чистым профилем, ваш браузер и настройки не меняются. Это тестовый пробник, а не постоянный обход; вход в аккаунт не выполняется.">?</button></div>
-              <div class="diag-idle-note" id="yqStatus">Не запускалось.</div>
-              <div class="diag-idle-note">Если окно открылось, а видео не пошло: в этом окне F12 → Network → фильтр <code>videoplayback</code>, пришлите Protocol (h3/http2) и Remote Address; затем проверьте узлы кэша и QUIC-батарею ниже.</div>
+              <div class="diag-idle-note" id="yqHint">Обе кнопки открывают отдельное окно Edge без входа в аккаунт. «Открыть как браузер» не принуждает QUIC.<button type="button" class="param-help" aria-label="Пояснение: режимы открытия" data-popover-title="Режимы открытия" data-popover="Если QUIC появился и без принуждения, браузер сам выбрал этот протокол. Ваш обычный браузер и его настройки не меняются. Если видео не пошло, оставьте окно открытым и соберите отчёт ниже.">?</button></div>
+              <div class="diag-idle-note" id="yqStatus">Окно не открыто.</div>
             </div>
 
             <details class="panel-details" id="youtubeDiagnostics">
-              <summary class="panel-title panel-summary">Диагностика и сбор логов</summary>
+              <summary class="panel-title panel-summary">Данные для поддержки</summary>
               <div class="stack">
                 <section id="ydiagPanel">
-                  <h3 class="panel-title">Отчёт одной кнопкой<button type="button" class="param-help" aria-label="Пояснение: отчёт одной кнопкой" data-popover-title="Отчёт одной кнопкой" data-popover="Сначала нажмите «Открыть с QUIC» на проблемном ролике — отчёт сам подключится к этому окну по debug-порту и снимет protocol/h3, медиа-хосты и Remote Address; DevTools искать не нужно. Затем соберёт проверку узлов кэша для найденных хостов, report_mapping, текущий пресет, статус службы и последний лог QUIC-батареи. Файл в logs/ — отправить целиком.">?</button></h3>
-                  <div class="diag-idle-note">Один файл вместо ручного поиска DevTools: protocol/h3, хосты, узлы, mapping, батарея.</div>
                   <div class="yd-form yt-form-inline">
                     <div class="yd-actions">
                       <button type="button" class="btn" id="ydiagBtn">Собрать отчёт</button>
+                      <button type="button" class="param-help" aria-label="Пояснение: сбор отчёта" data-popover-title="Сбор отчёта" data-popover="Сначала откройте проблемный ролик одной из кнопок выше. Отчёт соберёт протокол воспроизведения, медиа-узлы, маршрут и настройки обхода — включая кластер Google, отдельная кнопка ниже нужна лишь для быстрой проверки. Файл сохраняется локально и содержит внешний IP/сетевые параметры; передавайте его только поддержке.">?</button>
                     </div>
-                    <div class="diag-idle-note" id="ydiagStatus">Не запускалось.</div>
+                    <div class="diag-idle-note" id="ydiagStatus">Отчёт не собран.</div>
                   </div>
                   <pre class="yd-hosts" id="ydiagPath" hidden></pre>
                 </section>
-
                 <section id="yrmPanel">
-                  <h3 class="panel-title">Куда направляет Google<button type="button" class="param-help" aria-label="Пояснение: направление Google" data-popover-title="Куда направляет Google" data-popover="Проверяйте без VPN/WARP/Amnezia — иначе адрес будет чужой (например, Cloudflare). Служебная страница Google redirector.googlevideo.com/report_mapping показывает ваш внешний IP, назначенный кластер и префикс. Кластер вида «оператор-IATA+номер» (rostelecom-, megafon-, comstar-, ertelecom-, transtelecom-, vimpelcom-, а также региональные — например, kvant-voz4) означает локальный GGC. Если тип не распознан — возможно, включён VPN/WARP/Amnezia или трафик идёт через другое плечо; повторите без VPN.">?</button></h3>
-                  <div class="diag-idle-note">Одна страница Google: локальный GGC оператора или другое плечо (CDN/Cloudflare/зарубеж).</div>
                   <div class="yd-form yt-form-inline">
                     <div class="yd-actions">
-                      <button type="button" class="btn" id="yrmBtn">Проверить</button>
+                      <button type="button" class="btn" id="yrmBtn">Куда направляет Google</button>
+                      <button type="button" class="param-help" aria-label="Пояснение: направление Google" data-popover-title="Куда направляет Google" data-popover="Быстрая отдельная проверка: отчёт выше уже включает кластер Google. Показывает кластер, назначенный текущему выходу в интернет, а не фактический сервер ролика. Проверяйте без VPN.">?</button>
                     </div>
-                    <div class="diag-idle-note" id="yrmStatus">Не запускалось.</div>
-                  </div>
-                </section>
-
-                <section id="ydPanel">
-                  <h3 class="panel-title">Сравнить доставку<button type="button" class="param-help" aria-label="Пояснение: сравнение доставки" data-popover-title="Сравнение доставки" data-popover="Два прогона в отдельном окне без входа в аккаунт: рабочий и проблемный ролик, до 30 с и ~5 МБ на ролик. Показывает факт сбоя и его характер (старт, буфер, паузы, протокол), но не причину. Это диагностика, а не обход.">?</button></h3>
-                  <div class="diag-idle-note">Два ролика, отдельное окно. ~5 МБ на ролик.</div>
-                  <div class="yd-form">
-                    <label class="yd-label">Рабочий ролик
-                      <input class="yd-input" id="ydReferenceUrl" type="text" spellcheck="false" placeholder="https://www.youtube.com/watch?v=…">
-                    </label>
-                    <label class="yd-label">Проблемный ролик
-                      <input class="yd-input" id="ydProblemUrl" type="text" spellcheck="false" placeholder="https://www.youtube.com/watch?v=…">
-                    </label>
-                    <div class="yd-actions">
-                      <button type="button" class="btn" id="ydStartBtn">Сравнить воспроизведение</button>
-                      <button type="button" class="btn btn-warn" id="ydCancelBtn" hidden>Отменить</button>
-                    </div>
-                  </div>
-                  <div class="diag-idle-note" id="ydStatus">Проверка не запускалась.</div>
-                  <div id="ydResults" hidden>
-                    <div class="yd-compare" id="ydCompare"></div>
-                    <table class="yd-table" id="ydTable">
-                      <thead><tr><th>Ролик</th><th>Старт</th><th>Продвижение</th><th>Паузы</th><th>Буфер мин.</th><th>Кадр</th><th>Вердикт</th></tr></thead>
-                      <tbody id="ydTableBody"></tbody>
-                    </table>
-                  </div>
-                </section>
-
-                <section id="ynPanel">
-                  <h3 class="panel-title">Проверить узлы кэша<button type="button" class="param-help" aria-label="Пояснение: проверка узлов кэша" data-popover-title="Проверка узлов кэша" data-popover="Проверяет IPv4, TCP 443, TLS (с SNI узла) и HTTP/80 для rr1–rr8 одного пула. Если часть узлов жива, покажет строки hosts «IP живого -> имя мёртвого» — это кандидаты, применять вручную (0.0.0.0 не используем: он убивает и живые узлы). Если TLS мёртв на всех узлах, hosts не поможет: на GGC-сетях единственный живой видеопуть — QUIC, поэтому отключать его в браузере нельзя.">?</button></h3>
-                  <div class="diag-idle-note">Первый IPv4 каждого имени через Google DoH (мимо hosts). IPv6 и QUIC не проверяются.</div>
-                  <div class="yd-form yt-form-inline">
-                    <label class="yd-label">Медиа-хост из F12 (rr….googlevideo.com) или имя пула (sn-…)
-                      <input class="yd-input" id="ynTarget" type="text" spellcheck="false" placeholder="rr2---sn-xxxx.googlevideo.com или sn-xxxx">
-                    </label>
-                    <div class="yd-actions">
-                      <button type="button" class="btn" id="ynScanBtn">Проверить узлы</button>
-                    </div>
-                  </div>
-                  <div class="diag-idle-note" id="ynStatus">Проверка не запускалась.</div>
-                  <div id="ynResults" hidden>
-                    <table class="yd-table">
-                      <thead><tr><th>#</th><th>IP</th><th>TCP 443</th><th>TLS</th><th>HTTP/80</th></tr></thead>
-                      <tbody id="ynTableBody"></tbody>
-                    </table>
-                    <div class="diag-idle-note" id="ynNote"></div>
-                    <pre class="yd-hosts" id="ynHosts" hidden></pre>
-                  </div>
-                </section>
-
-                <section id="yqbPanel">
-                  <h3 class="panel-title">QUIC-батарея (сбор логов)<button type="button" class="param-help" aria-label="Пояснение: QUIC-батарея" data-popover-title="QUIC-батарея" data-popover="Проверяет один и тот же QUIC Initial к googlevideo дважды: без обхода и с обходом (15 проб на цель). Служба на время проверки останавливается на 1–2 минуты и затем возвращается в прежнее состояние. Результат помогает отличать SNI-блок QUIC от проблем доставки; JSON-лог сохраняется в logs/ и его можно отправить разработчику.">?</button></h3>
-                  <div class="diag-idle-note" id="yqbWarning"><strong>Служба остановится на 1–2 минуты.</strong> Лог сохранится в <code>logs/</code>.</div>
-                  <div class="yd-form yt-form-inline">
-                    <label class="yd-label">Ссылка на ролик (необязательно)
-                      <input class="yd-input" id="yqbUrl" type="text" spellcheck="false" placeholder="https://www.youtube.com/watch?v=…">
-                    </label>
-                    <div class="yd-actions">
-                      <button type="button" class="btn" id="yqbStartBtn" aria-describedby="yqbWarning">Запустить проверку</button>
-                      <button type="button" class="btn btn-warn" id="yqbCancelBtn">Отмена</button>
-                    </div>
-                  </div>
-                  <div class="diag-idle-note" id="yqbStatus">Не запускалась.</div>
-                  <div id="yqbResults" hidden>
-                    <table class="yd-table">
-                      <thead><tr><th>Режим</th><th>Успешно</th><th>Проб</th></tr></thead>
-                      <tbody>
-                        <tr><td>Без обхода</td><td id="yqbNative">—</td><td id="yqbNativeTotal">—</td></tr>
-                        <tr><td>С обходом</td><td id="yqbBypass">—</td><td id="yqbBypassTotal">—</td></tr>
-                      </tbody>
-                    </table>
-                    <div class="diag-idle-note" id="yqbVerdict"></div>
-                    <pre class="yd-hosts" id="yqbLogPath" hidden></pre>
+                    <div class="diag-idle-note" id="yrmStatus">Маршрут не проверен.</div>
                   </div>
                 </section>
               </div>
             </details>
           </section>
-
-          <div class="panel diag-tips">
-            <div class="diag-tips-title">Если что-то не работает</div>
-            <div class="diag-tip"><b>YouTube открывается, а видео не идёт</b><span>смените DNS-провайдера (DoH) в настройках браузера: Quad9 → Cloudflare → выключить</span></div>
-            <div class="diag-tip"><b>Голос Discord не идёт</b><span>включите Discord Voice → «UDP-длина»; если не помогло - смените голосовой регион сервера</span></div>
-          </div>
         </section>
 
         <!-- ═══ Анализ приложения ═══ -->

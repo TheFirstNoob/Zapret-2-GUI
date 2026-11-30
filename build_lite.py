@@ -135,16 +135,18 @@ echo   3. Install service (autostart, default preset)
 echo   4. Remove service
 echo   5. Fix WinDivert driver (if bypass fails to start)
 echo   6. Check for updates
-echo   7. Exit
+echo   7. Install service with YouTube TCP segment (default)
+echo   8. Exit
 echo.
-set /p c=Choose [1-7]:
+set /p c=Choose [1-8]:
 if "%c%"=="1" goto pick
 if "%c%"=="2" goto stop
 if "%c%"=="3" call "%~dp0service-install.bat"
 if "%c%"=="4" call "%~dp0service-remove.bat"
 if "%c%"=="5" call "%~dp0fix-driver.bat"
 if "%c%"=="6" call "%~dp0update.bat"
-if "%c%"=="7" exit /b
+if "%c%"=="7" call "%~dp0service-install-youtube-ws.bat"
+if "%c%"=="8" exit /b
 goto menu
 :pick
 cls
@@ -313,11 +315,14 @@ README_TXT = """Zapret 2 lite - обход блокировок без GUI (Wind
 
   Шаг 3. Автозапуск после перезагрузки (по желанию):
          service.bat -> пункт 3 (установить службу).
+         Пункт 7 - служба с YouTube TCP-сегментом (wssize).
          Удаление службы - service.bat -> пункт 4.
 
 Что за файлы:
   start-default.bat   обычный обход (все списки)
   start-ipset.bat     обход для всех сайтов сразу (если списки не помогли)
+  start-default-youtube-ws.bat      обычный обход + YouTube TCP-сегмент (wssize)
+  start-default-alt-youtube-ws.bat  альтернативный + YouTube TCP-сегмент
   start-имя.bat       запуск с конкретной стратегией (по одной на стратегию)
   test.bat            проверка связи и автофикс списков
   stop.bat            остановить обход
@@ -341,6 +346,13 @@ README_TXT = """Zapret 2 lite - обход блокировок без GUI (Wind
   - lite не повторяет GUI-тогглы: GameFilter, голос Discord, автохостлист и
     выбор блоба в lite не настраиваются - пресет запускается с настройками
     по умолчанию. start-ipset.bat = default с «Общим IP-обходом».
+  - YouTube TCP-сегмент (wssize) в lite включается отдельными файлами:
+    start-default-youtube-ws.bat, start-default-alt-youtube-ws.bat и
+    service-install-youtube-ws.bat (служба с сегментом на базе default).
+    Это тот же opt-in эксперимент, что и тоггл в GUI. Использовать ТОЛЬКО
+    вместе с включённым QUIC: на проблемных сетях видео идёт только по QUIC,
+    без него сегмент не поможет. QUIC в браузере включается отдельно
+    (chrome://flags/#enable-quic -> Enabled), а не этими bat.
   - Не запускайте lite одновременно с GUI/службой: если winws2 уже запущен,
     start-*.bat откажется. stop.bat останавливает службу zapret2 и движки
     ТОЛЬКО из этой папки.
@@ -406,15 +418,35 @@ def main() -> None:
     ipset_conf = _conf_portable_args(ipset_args, str(LITE), short_path(LITE))
     _write_start_bat("start-ipset.bat", ipset_conf)
 
+    # YouTube wssize-варианты: те же штатные пресеты + отдельный
+    # googlevideo-сегмент (эквивалент toggle в GUI). Только для двух базовых
+    # стратегий, чтобы не плодить по .bat на каждый пресет.
+    for stem in ("default", "default-alt"):
+        pf = LITE / "presets" / f"{stem}.txt"
+        if not pf.is_file():
+            continue
+        ws_args = build_args_from_preset(LITE, LITE / "lua", LITE / "blobs", pf,
+                                         youtube_ws_segment=True)
+        ws_conf = _conf_portable_args(ws_args, str(LITE), short_path(LITE))
+        _write_start_bat(f"start-{stem}-youtube-ws.bat", ws_conf)
+
     # default-пресет для службы (%~dp0-токены: echo-блок раскроет их в момент
     # установки службы, conf получит абсолютные пути)
     args = build_args_from_preset(LITE, LITE / "lua", LITE / "blobs",
                                   LITE / "presets" / "default.txt")
     portable = _portable_args(args, str(LITE), short_path(LITE))
 
+    # служба с YouTube-сегментом (та же служба zapret2; ставится этим файлом)
+    ws_svc_args = build_args_from_preset(LITE, LITE / "lua", LITE / "blobs",
+                                         LITE / "presets" / "default.txt",
+                                         youtube_ws_segment=True)
+    ws_svc_portable = _portable_args(ws_svc_args, str(LITE), short_path(LITE))
+
     (LITE / "stop.bat").write_text(STOP_BAT, encoding="ascii")
     (LITE / "service.bat").write_text(SERVICE_MENU_BAT, encoding="ascii")
     (LITE / "service-install.bat").write_text(_svc_install_bat(portable), encoding="ascii")
+    (LITE / "service-install-youtube-ws.bat").write_text(
+        _svc_install_bat(ws_svc_portable), encoding="ascii")
     (LITE / "service-remove.bat").write_text(SVC_REMOVE_BAT, encoding="ascii")
     (LITE / "fix-driver.bat").write_text(FIX_DRIVER_BAT, encoding="ascii")
     # Проверка обновлений: только уведомление (автообновления в lite нет).

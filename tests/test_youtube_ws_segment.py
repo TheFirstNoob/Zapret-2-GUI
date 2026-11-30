@@ -1,0 +1,154 @@
+"""Opt-in YouTube WS configuration, scope, and restart wiring (offline)."""
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from core import config, launcher, service_manager, update_verify, updater
+from server import api_cdn, api_config, api_control, api_service, api_update
+from tools import args_golden
+
+ROOT = Path(__file__).resolve().parents[1]
+WS_ACTION = "--lua-desync=wssize:wsize=1:scale=1"
+RAW = "(!tcp or tcp.Syn or tcp.Rst or tcp.Fin or tcp.PayloadLength>0" \
+      " or (outbound and tcp.Ack and tcp.DstPort==443))"
+
+
+def test_youtube_ws_config_default_and_types(tmp_path):
+    assert config.ConfigManager(tmp_path).load().youtube_ws_segment is False
+    path = tmp_path / "zapret2_config.json"
+    for raw, expected in [(True, True), ("on", True), (False, False),
+                          ("false", False), ("invalid", False), ([], False)]:
+        path.write_text(json.dumps({"youtube_ws_segment": raw}), encoding="utf-8")
+        assert config.ConfigManager(tmp_path).load().youtube_ws_segment is expected
+
+
+def test_config_api_persists_opt_in_and_rejects_non_boolean(tmp_path, monkeypatch):
+    cm = config.ConfigManager(tmp_path)
+    monkeypatch.setattr(api_config, "get_config_manager", lambda: cm)
+    monkeypatch.setattr(api_config, "checkers_busy", lambda: None)
+    assert api_config.get_config(None)["config"]["youtube_ws_segment"] is False
+    assert api_config.save_config(None, {"youtube_ws_segment": "false"})["status"] == "error"
+    assert api_config.save_config(None, {"youtube_ws_segment": True})["status"] == "ok"
+    assert config.ConfigManager(tmp_path).load().youtube_ws_segment is True
+    assert api_config.get_config(None)["config"]["youtube_ws_segment"] is True
+    assert api_config.save_config(None, {"youtube_ws_segment": False})["status"] == "ok"
+    assert config.ConfigManager(tmp_path).load().youtube_ws_segment is False
+
+
+def test_off_matches_preexisting_golden_config_bytes():
+    want = json.loads(args_golden.GOLDEN.read_text(encoding="utf-8"))
+    for label, case in args_golden._matrix():
+        actual, _ = args_golden._build({**case, "youtube_ws_segment": False})
+        assert launcher._conf_text(actual).encode() == launcher._conf_text(want[label]).encode(), label
+
+
+RELEASE_PRESETS = sorted(p.stem for p in (ROOT / "presets").glob("*.txt"))
+
+
+@pytest.mark.parametrize("preset", RELEASE_PRESETS, ids=lambda p: p)
+def test_on_adds_segment_for_every_release_preset(preset):
+    preset_path = ROOT / "presets" / f"{preset}.txt"
+    baseline, _ = args_golden._build({"preset": preset_path})
+    off, _ = args_golden._build({"preset": preset_path, "youtube_ws_segment": False})
+    on, _ = args_golden._build({"preset": preset_path, "youtube_ws_segment": True})
+    assert launcher._conf_text(off).encode() == launcher._conf_text(baseline).encode()
+    assert launcher._conf_text(on).encode() != launcher._conf_text(off).encode()
+    assert on.count(WS_ACTION) == 1
+    assert any("googlevideo-wssize-test" in a for a in on)
+
+
+@pytest.mark.parametrize("kind", ["inline", "separate", "file", "already-empty"])
+def test_on_merges_existing_raw_filter_without_duplicates(tmp_path, kind):
+    predicate = "not loopback or ifIdx==7"
+    if kind == "inline":
+        raw_args = f"--wf-raw-filter={predicate}\n"
+    elif kind == "file":
+        raw_file = tmp_path / "raw.txt"
+        raw_file.write_text("not loopback\nor ifIdx==7\n", encoding="utf-8")
+        raw_args = f"--wf-raw-filter=@{raw_file}\n"
+    else:
+        raw_args = f"--wf-raw-filter\n{predicate}\n"
+    if kind == "already-empty":
+        raw_args += "--wf-tcp-empty=1\n"
+    preset = tmp_path / "default.txt"
+    preset.write_text(raw_args + (ROOT / "presets" / preset.name).read_text(encoding="utf-8"),
+                      encoding="utf-8")
+    actual, _ = args_golden._build({"preset": preset, "youtube_ws_segment": True})
+    expect = predicate if kind == "already-empty" else f"({predicate}) and {RAW}"
+    assert [arg for arg in actual if arg.startswith("--wf-raw-filter")] == [f"--wf-raw-filter={expect}"]
+    assert [arg for arg in actual if arg.startswith("--wf-tcp-empty")] == ["--wf-tcp-empty=1"]
+
+
+def test_on_adds_missing_google_tls_blob_for_custom_preset(tmp_path):
+    preset = tmp_path / "custom.txt"
+    preset.write_text(
+        "--wf-tcp-out\n443\n--lua-init\n@lua/zapret-lib.lua\n\n"
+        "--name=stock\n--filter-tcp=443\n--lua-desync=fake:blob=quic_google\n",
+        encoding="utf-8")
+    on, _ = args_golden._build({"preset": preset, "youtube_ws_segment": True})
+    assert "--blob" in on
+    assert any(t.startswith("google_tls:@") for t in on)
+
+
+def _saved_config(root):
+    cm = config.ConfigManager(root)
+    assert cm.save(config.AppConfig(youtube_ws_segment=True))
+    return config.ConfigManager(root)
+
+
+def test_service_args_use_saved_flag_unless_disabled(tmp_path, monkeypatch):
+    cm = _saved_config(tmp_path)
+    exe = tmp_path / "bin" / "winws2.exe"
+    exe.parent.mkdir()
+    for name in (exe.name, "cygwin1.dll", "WinDivert.dll", "WinDivert64.sys"):
+        (exe.parent / name).touch()
+    presets = tmp_path / "presets"
+    presets.mkdir()
+    (presets / "default.txt").write_bytes((ROOT / "presets" / "default.txt").read_bytes())
+    monkeypatch.setattr(api_service, "get_config_manager", lambda: cm)
+    monkeypatch.setattr(api_service, "get_root_dir", lambda: tmp_path)
+    monkeypatch.setattr(api_service, "get_controller", lambda: SimpleNamespace(winws2_path=exe))
+    monkeypatch.setattr(api_service, "prepare_engine_environment", lambda *a, **k: None)
+    monkeypatch.setattr(api_service, "validate_args", lambda *a, **k: (True, ""))
+    on, error = api_service.prepare_service_args({})
+    assert not error and WS_ACTION in on
+    off, error = api_service.prepare_service_args({"youtube_ws_segment": False})
+    assert not error and WS_ACTION not in off
+
+
+def test_direct_start_and_cdn_restart_use_saved_flag(tmp_path, monkeypatch):
+    cm = _saved_config(tmp_path)
+    captured = []
+    ctrl = SimpleNamespace(start=lambda name, **kw: (captured.append(kw) or True, ""))
+    monkeypatch.setattr(api_control, "scan_winws_exe", lambda: {"running": False})
+    monkeypatch.setattr(api_control, "svc_installed", lambda: False)
+    monkeypatch.setattr(api_control, "get_config_manager", lambda: cm)
+    monkeypatch.setattr(api_control, "get_controller", lambda: ctrl)
+    monkeypatch.setattr(api_cdn, "svc_installed", lambda: False)
+    monkeypatch.setattr(api_cdn, "get_controller", lambda: ctrl)
+    assert api_control._start_zapret_impl(None, {"profile": "default"})["status"] == "ok"
+    assert api_cdn._restart_after_edit(cm.load(), {}) == (True, "")
+    assert [flags.get("youtube_ws_segment") for flags in captured] == [True, True]
+
+
+def test_update_service_compare_uses_saved_flag(tmp_path, monkeypatch):
+    _saved_config(tmp_path)
+    raw = json.dumps({"artifacts": {"exe": {"sha256": "0" * 64}}}).encode()
+    monkeypatch.setattr(updater, "fetch_release_manifest", lambda *a: (raw, "sig"))
+    monkeypatch.setattr(update_verify, "verify", lambda *a: True)
+    monkeypatch.setattr(updater, "validate_release", lambda *a: "")
+    monkeypatch.setattr(updater, "fetch_update", lambda *a, **k: tmp_path / "fixture.zip")
+    monkeypatch.setattr(updater, "prepare_exe_update", lambda *a, **k: tmp_path / "fake.bat")
+    monkeypatch.setattr(updater, "service_args_stale", lambda *a: False)
+    monkeypatch.setattr(service_manager, "is_installed", lambda: True)
+    monkeypatch.setattr(service_manager, "_read_stored_binpath", lambda: "original")
+    monkeypatch.setattr(api_update, "get_root_dir", lambda: tmp_path)
+    monkeypatch.setattr(api_update, "end_operation", lambda *a: None)
+    monkeypatch.setattr(api_update.STATE, "updater_state", {})
+    seen = {}
+    monkeypatch.setattr(launcher, "build_args_from_preset", lambda *a, **k: (seen.update(k) or []))
+    api_update.run_update_worker("exe", "fixture", {})
+    assert api_update.STATE.updater_state["error"] is None
+    assert seen.get("youtube_ws_segment") is True

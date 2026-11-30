@@ -38,6 +38,7 @@ def get_config(ctx: AppContext) -> dict:
         "autohostlist": cfg.autohostlist,
         "ipset_catchall": cfg.ipset_catchall,
         "discord_alt": cfg.discord_alt,
+        "youtube_ws_segment": cfg.youtube_ws_segment,
         "dns_main_primary": cfg.dns_main_primary,
         "dns_main_secondary": cfg.dns_main_secondary,
         "dns_reserve_primary": cfg.dns_reserve_primary,
@@ -102,6 +103,11 @@ def save_config(ctx: AppContext, data: dict) -> dict:
             new_cfg.ipset_catchall = bool(data["ipset_catchall"])
         if "discord_alt" in data:
             new_cfg.discord_alt = bool(data["discord_alt"])
+        if "youtube_ws_segment" in data:
+            value = data["youtube_ws_segment"]
+            if not isinstance(value, bool):
+                return {"status": "error", "message": "youtube_ws_segment должен быть boolean"}
+            new_cfg.youtube_ws_segment = value
         if "tour_done" in data:
             new_cfg.tour_done = bool(data["tour_done"])
         if "notice_done" in data:

@@ -47,13 +47,17 @@ def _latest_battery(root: Path) -> dict:
                       key=lambda p: p.stat().st_mtime, reverse=True)
     except OSError:
         logs = []
+    note = ("Последний существующий лог батареи. Отчёт НЕ запускает батарею: "
+            "она останавливает службу и запускается отдельно.")
     if not logs:
-        return {"found": False}
+        return {"found": False, "ran_by_report": False, "note": note}
     try:
         data = json.loads(logs[0].read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
-        return {"found": True, "file": logs[0].name, "error": str(e)[:200]}
-    return {"found": True, "file": logs[0].name, "data": data}
+        return {"found": True, "ran_by_report": False, "file": logs[0].name,
+                "error": str(e)[:200], "note": note}
+    return {"found": True, "ran_by_report": False, "file": logs[0].name,
+            "data": data, "note": note}
 
 
 def _media_hosts(qres: dict, sample: dict) -> list[str]:
@@ -75,6 +79,19 @@ def collect(root: Path) -> dict:
         "version": VERSION,
         "engine_sha256": _engine_hash(root),
         "ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+        "schema": "youtube_diag/1",
+        "one_button": {
+            "collects": [
+                "версия/движок/пресет/статус запуска",
+                "report_mapping (Google: куда направлен IP)",
+                "protocol/h3, медиа-хосты и Remote Address из открытого окна QUIC",
+                "проверку узлов кэша найденных пулов (IPv4, TCP/TLS/HTTP80)",
+                "последний существующий лог QUIC-батареи (только чтение)",
+            ],
+            "does_not_run": ["QUIC-батарею", "изменение hosts", "перезапуск службы"],
+            "note": ("Батарея в отчёт не входит как запуск: только чтение её "
+                     "последнего JSON-лога, если он есть."),
+        },
     }
     try:
         st = get_controller().status()
@@ -86,6 +103,11 @@ def collect(root: Path) -> dict:
         out["service_status"] = service_manager.status()
     except Exception as e:  # noqa: BLE001
         out["service_status"] = f"error: {type(e).__name__}"
+    if (out.get("service_running")
+            and out.get("service_status") == "not_installed"):
+        out["service_note"] = ("Обход запущен как процесс, служба не установлена "
+                               "(portable/GUI-режим). Для native-плеча батареи "
+                               "нужна установленная служба.")
     try:
         out["report_mapping"] = report_mapping.fetch()
     except Exception as e:  # noqa: BLE001
@@ -108,6 +130,12 @@ def collect(root: Path) -> dict:
         "url": qres.get("url"),
         "port": port,
         "h3_share": qres.get("h3_share"),
+        "mode": qres.get("mode") or ("force" if qres.get("force_quic")
+                                     else "plain" if qres else ""),
+        "force_quic": qres.get("force_quic"),
+        "note": ("mode=force — окно с принудительным QUIC; mode=plain — то же "
+                 "окно без флага, проверка «пошёл бы QUIC сам»."),
+        "dns": qres.get("dns") or {},
         "media_check": qres.get("media_check") or {},
         "hosts": hosts,
         "sample": sample,
@@ -124,6 +152,9 @@ def collect(root: Path) -> dict:
         except Exception as e:  # noqa: BLE001
             scans.append({"pool": pool, "error": f"{type(e).__name__}: {e}"[:200]})
     out["node_scans"] = scans
+    if not pools:
+        out["nodes_note"] = ("Медиа-хосты не найдены (окно QUIC не открыто/не "
+                             "играло) — узлы не проверялись.")
     out["battery"] = _latest_battery(root)
     return out
 

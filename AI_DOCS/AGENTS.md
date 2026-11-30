@@ -1,11 +1,10 @@
 # AGENTS.md — текущая памятка (читать первой)
 
-> Обновлено 2026-11-26. Актуальная версия — **Pre-Release 0.11.1**
-> (опубликован, тег `Pre-Release-0.11.1` → `69869b5`). Предыдущий релиз —
-> 0.11 (тег `Pre-Release-0.11`), 0.10 (тег `3fd25f0`, immutable).
-> ВАЖНО: черновые архивы 0.11 от 27.10 устарели (движок 1.0.6, пресеты без
-> `midsld`) — релиз собирать из HEAD (текущий движок 1.0.8 + `pos=1,midsld`). Индекс —
-> `AI_DOCS/README.md`.
+> Обновлено 2026-11-30. Актуальная версия — **Pre-Release 0.13**
+> (тег `Pre-Release-0.13`). Предыдущий релиз — 0.12 (тег
+> `Pre-Release-0.12` → `8d15daa`), 0.11.1/0.11/0.10 — старее.
+> ВАЖНО: релиз собирать из HEAD (движок 1.0.8 + `pos=1,midsld`); сборка/ассеты —
+> `AI_DOCS/RELEASE_READINESS_0.13.md`. Индекс — `AI_DOCS/README.md`.
 >
 > Здесь только текущие правила и факты. Закрытые/исторические документы
 > удалены при чистке 2026-10-24; их выжимка — `ENGINEERING_NOTES.md`, полные
@@ -16,11 +15,11 @@
 - **Репозиторий-истина:** `Zapret-2-GUI`, ветка `main`, remote `origin`.
   Отдельная live-копия синхронизируется точечно; правки кода — в репо, затем
   синк/сборка.
-- **Версия:** `core/config.py VERSION = "Pre-Release 0.11.1"` (опубликован
-  2026-11-15, тег `Pre-Release-0.11.1` → `69869b5`). В 0.11 входят DNS-профили, упрощение формы «Своя игра»,
-  фиксы после 0.10, движок 1.0.7, hardening, WebView2 fallback и lite parity.
-  0.10 остаётся immutable. Сборка 0.11 — только из HEAD; архивы 27.10
-  (1.0.6 + пресеты без `midsld`) не публиковать.
+- **Версия:** `core/config.py VERSION = "Pre-Release 0.13"` (тег
+  `Pre-Release-0.13`). В 0.13 входят opt-in YouTube wssize-сегмент, окно
+  YouTube с QUIC/plain-режимом и помощником QUIC в браузере, lite-варианты
+  wssize, движок 1.0.8, лёгкий Discord-режим и standalone-фикс, Valorant off.
+  Сборка 0.13 — из HEAD; 0.12/0.11/0.10 immutable.
 - **Пресеты:** 11 release (`default`, `default-alt`, `auto`, `fake-only`,
   `fakedsplit`, `fake-disorder`, `fake-multidisorder`, `hostfakesplit`,
   `multisplit-pure`, `multisplit-seqovl`, `tcpmd5-fake`). Тестовые
@@ -30,9 +29,9 @@
   win-bundle `caf11b2d`, `winws2.exe` 657 920 B, SHA256 `9118b6b6…bed6`,
   `lua_compat_ver` 6; stock-lua lib/antidpi/auto/obfs обновлены,
   `zapret-custom.lua` сохранён; WinDivert не менялся). Dry-run 11/11 пресетов,
-  `check_arg_file`, pytest 381, живой прогон службы и медиа-пробы — зелёные.
-  0.11/0.11.1 остаются на 1.0.7; 0.10 шипится с 1.0.5.
-- **Тесты:** `tests/` (pytest, 381 passed на 2026-11-26) + батарея:
+  `check_arg_file`, pytest 420, живой прогон службы и медиа-пробы — зелёные.
+  0.13/0.12 — на 1.0.8; 0.11/0.11.1 — 1.0.7; 0.10 — 1.0.5.
+- **Тесты:** `tests/` (pytest, 420 passed на 2026-11-30) + батарея:
   `compileall`, `tools/api_smoke.py`, `tools/security` (47),
   `tools/args_golden.py compare`, `tools/check_arg_file.py`,
   `tools/js_bundle_check.py`, `tools/status_contract.py`.

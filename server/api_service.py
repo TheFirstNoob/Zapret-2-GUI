@@ -75,7 +75,9 @@ def prepare_service_args(data: dict) -> tuple[Optional[list[str]], str]:
                                   fake_blob=str(data.get("fake_blob") or cfg.fake_blob or ""),
                                   autohostlist=autohostlist,
                                   ipset_catchall=ipset_catchall,
-                                  discord_alt=bool(data.get("discord_alt", cfg.discord_alt)))
+                                  discord_alt=bool(data.get("discord_alt", cfg.discord_alt)),
+                                  youtube_ws_segment=data.get(
+                                      "youtube_ws_segment", getattr(cfg, "youtube_ws_segment", False)) is True)
     # Антивирус часто удаляет WinDivert64.sys, а на машине может остаться
     # битая служба драйвера от другого обхода. Проверяем файлы и готовим
     # окружение ДО preflight, иначе установка падает с «windivert: error

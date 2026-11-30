@@ -63,7 +63,7 @@ def _start_fingerprint(data: dict) -> str:
         return ""
     keys = ("profile", "game_filter", "discord_voice_mode", "discord_voice",
             "debug", "autohostlist", "ipset_catchall", "fake_blob",
-            "discord_alt")
+            "discord_alt", "youtube_ws_segment")
     parts = []
     for key in keys:
         value = data.get(key)
@@ -170,6 +170,8 @@ def _start_zapret_impl(ctx: AppContext, data: dict) -> dict:
             autohostlist=cfg.autohostlist,
             ipset_catchall=cfg.ipset_catchall,
             discord_alt=cfg.discord_alt,
+            youtube_ws_segment=data.get(
+                "youtube_ws_segment", getattr(cfg, "youtube_ws_segment", False)) is True,
         )
         return {"status": "ok" if ok else "error", "message": msg}
     except Exception as e:  # noqa: BLE001

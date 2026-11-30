@@ -32,11 +32,12 @@ class AppConfig:
     dns_main_secondary: str = "8.8.4.4"
     dns_reserve_primary: str = "1.1.1.1"
     dns_reserve_secondary: str = "1.0.0.1"
+    youtube_ws_segment: bool = False
 
 
 DEFAULT_PROFILE = "default"
 
-VERSION = "Pre-Release 0.12"
+VERSION = "Pre-Release 0.13"
 
 # Допустимые значения enum-полей (совпадают с server/api_config.py).
 GAME_FILTER_MODES = ("off", "tcp", "udp", "both")
@@ -44,7 +45,7 @@ VOICE_MODES = ("off", "fake", "udplen")
 
 _BOOL_FIELDS = frozenset({
     "discord_voice", "winws2_debug", "autohostlist", "ipset_catchall",
-    "discord_alt", "tour_done", "notice_done",
+    "discord_alt", "tour_done", "notice_done", "youtube_ws_segment",
 })
 # Строковые поля: не-строка (int/list/None из ручной правки или импорта
 # настроек) откатывается на дефолт поля, а не роняет build_args

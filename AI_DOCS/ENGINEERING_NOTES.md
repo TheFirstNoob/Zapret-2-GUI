@@ -64,13 +64,13 @@
 server_hello/retry/vn/handshake, а батарея пишет их в лог; ok считается
 строго по ServerHello.
 
-> **Тестовая сборка 2026-11-30:** добавлена «QUIC-батарея» — `core/quic_raw.py`
-> (сырой QUIC v1 Initial, порт quic-lab, зависит от `cryptography`) и
-> `core/quic_battery.py`: 15 проб на цель «native» (служба кратко остановлена)
-> и 15 «с обходом», вердикт по классу блокировки, JSON-лог
-> `logs/quic_battery_<job>.json` для отправки. API
-> `/api/youtube-quic-battery/{start,status,cancel,report}`. Это диагностика для
-> сбора данных с проблемных сетей, не обход и не изменение пресетов.
+> **0.13 cleanup (2026-11-30):** отдельная «QUIC-батарея» и сырой QUIC-клиент
+> убраны из поставки (`core/quic_battery.py`, `core/quic_raw.py`, API
+> `/api/youtube-quic-battery/*`, соответствующая UI-панель). Отчёт
+> «Данные для поддержки» по-прежнему читает исторические
+> `logs/quic_battery_*.json`, если они есть, но новых не создаёт. Сняты также
+> HTTP-обёртки сравнения доставки и сканера узлов: `core/youtube_nodes.py`
+> остаётся внутренней зависимостью отчёта.
 | Механики обхода | `github.com/DanielLavrushin/b4` | RST/FIN/ACK, TTL, SNI-first; не переносить 1-в-1 |
 | Референс Zapret 1 | `github.com/Flowseal/zapret-discord-youtube` | сравнение паттернов; чужие пресеты не вливать слепо |
 | Обновления | `VERSION` в корне + raw GitHub / jsDelivr; Ed25519 release.json | не ослаблять fail-closed; зеркало jsDelivr — fallback |
@@ -554,12 +554,11 @@ force-QUIC больше не нужен вообще:** `--origin-to-force-quic-
 | `multisplit-seqovl` | multisplit + seqovl |
 | `tcpmd5-fake` | fake + tcp_md5; кандидат для сетей с фингерпринтом |
 
-**YouTube WS — opt-in эксперимент для тестовой сборки.**
-[`default-test-yt`](../presets/default-test-yt.txt) и
-[`default-alt-test-yt`](../presets/default-alt-test-yt.txt) видны в GUI,
-но не добавлены в список 11 релизных пресетов апдейтера и в golden. Обычные
-сборщики включают эти имена: перед стабильным выпуском копии нужно исключить
-из пакета, если эксперимент не принят.
+**YouTube WS — opt-in toggle (эксперимент).** Сегмент включается флагом
+`youtube_ws_segment` (конфиг/UI) и работает с **любым** штатным пресетом:
+launcher вставляет профиль googlevideo TCP/443 перед первым штатным блоком,
+OFF даёт байт-в-байт прежние аргументы. Экспериментальные копии пресетов `default-test-yt`/`default-alt-test-yt`
+удалены: toggle даёт те же аргументы побайтово, отдельные файлы не нужны.
 
 - Старые блоки в копиях сохранены побайтово. Единственный ранний блок —
   TCP/443 для `googlevideo.com` и его поддоменов. Сохраняется пользовательский
@@ -578,6 +577,9 @@ force-QUIC больше не нужен вообще:** `--origin-to-force-quic-
 - `--dry-run` проверяет аргументы, не исполнение Lua и не воспроизведение.
   Это опыт с TCP-окном, не фикс QUIC или PMTU. В живом A/B нужно проверить
   SYN/ACK и восстановление окна, влияние на скорость и чужие домены на общем IP.
+- **Полевой вывод 0.13:** на affected сетях видео идёт только по QUIC, TCP-путь
+  к GGC мёртв; сегмент применять ТОЛЬКО вместе с включённым QUIC. Без QUIC он
+  не заменяет видеопуть и ролик не вытащит.
 
 - `presets/flaky.txt` — тестовый пресет (4190-4195, ACTIVE_GAME_UDP,
   repeats=12, `-d4`); в рабочем дереве отсутствует, не релиз, не возвращать.
@@ -698,7 +700,7 @@ Historical; перед новым выводом проверять текущи
   split/disorder/DROP), `payload=all`, cutoff 4; блок обычно только на
   старте коннекта. WARP подтверждал UDP-блок.
   Диагностика: GUI «Анализ приложения» или старый `game_probe`; UDP-серверы
-  видны только через захват (pktmon/`pydivert_sniff.py`).
+  видны только через захват (pktmon; старая dev-проба — в git-истории).
 - **ipset catchall**: чинит stateful-DPI (AWS/Akamai/CF/Oracle), но ломает
   DO/Hetzner/OVH/Vultr/BuyVM; поэтому opt-in. CDN A/B обязателен.
 - **WARP**: MASQUE/H3, UDP-порты 443/500/1701/4443/4500/8095/8443; падение
@@ -738,29 +740,36 @@ Historical; перед новым выводом проверять текущи
   единственный живой видеопуть); попытки лечить GGC/TLS-CH desync; hosts-пин
   и DNS-steering googlevideo; «дыра» #17917 (googlevideo уже в list-google).
 
-## 6. Инструменты: что осталось, что удалено
+## 6. Инструменты: что осталось в 0.13
 
-Сейчас в `tools/`:
-`ab_candidate.py` (A/B с восстановлением службы/WARP), `pkt_verify.py`
-(полигон параметров), `pkt_discord.py`, `pkt_s3.py`, `pkt_both.py`,
-`quic_probe.py` (forced H3), `upload_probe.py` (ТСПУ-яма), `tls_ver_probe.py`,
-`tls_blob_report.py`, `pydivert_sniff.py`, `make_blob.py`, `args_golden.py`,
-`check_arg_file.py`, `status_contract.py`, `api_smoke.py`,
-`js_bundle_check.py`, `release_publish.py`, `security/*`.
+В `tools/` оставлено только то, что используется сборкой/CI/релизом или
+обслуживанием (dev-пробы удалены при чистке 0.13, они в git-истории):
+
+- CI и проверки аргументов: `api_smoke.py`, `args_golden.py` (+
+  `args_golden.json`), `check_arg_file.py`, `js_bundle_check.py`,
+  `status_contract.py`.
+- Релиз и подпись: `release_publish.py`, `security/*`.
+- Блобы/стратегии: `make_blob.py`, `tls_blob_report.py`.
+- ipset и A/B: `ipset_candidates.py`, `ipset_diff_v3nilla.py`,
+  `ipset_stage_merge.py`, `ab_candidate.py`.
+- Внешние данные: `sync_dpi_detector.py` (снимок dpi-detector).
+- `discord-fix/*` — standalone-фикс, на него ссылаются сборщики.
 
 Быстрые команды:
 
 ```powershell
-python tools\ab_candidate.py <preset>        # A/B, сам вернёт службу/WARP
-python tools\pkt_verify.py --url https://www.youtube.com/ --label default
-python tools\quic_probe.py --repeat 3 host   # нужен niquests[http3]
-python tools\upload_probe.py --ladder URL
-python tools\tls_ver_probe.py --repeat 3 host
-python tools\tls_blob_report.py              # отпечатки фейков
-python tools\pydivert_sniff.py --proc <name> --seconds 60  # dev/pydivert
 python tools\args_golden.py compare
 python tools\check_arg_file.py --quoting
+python tools\ab_candidate.py <preset>        # A/B, сам вернёт службу/WARP
+python tools\tls_blob_report.py              # отпечатки фейков
 ```
+
+Удалены при чистке 0.13 (остаются в git-истории): UI/dev-дампы
+(`_ui_shots`, `ui_dump.*`, `ui_dump_server`, `dev_temp`), пакетные полигоны
+(`pkt_verify`, `pkt_both`, `pkt_discord`, `pkt_s3`, `pydivert_sniff`),
+сетевые пробы (`quic_probe`, `upload_probe`, `tls_ver_probe`), прогоны
+пресетов (`run_preset`, `stat_preset`), `yt_probe_cdp` (заменён
+диагностикой GUI).
 
 Удалены при чистке, но остаются в git-истории (`0bd6626^`):
 

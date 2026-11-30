@@ -65,6 +65,14 @@ def youtube_quic_start(ctx: AppContext, data: dict) -> dict:
     if raw_hosts and not manual_hosts:
         return {"status": "error",
                 "message": "Указанный хост не похож на медиа-хост: нужен rr…googlevideo.com"}
+    # force=True — принудительный QUIC на все origin (наш тестовый обход).
+    # force=False — то же окно без флага: проверяем, пошёл бы QUIC сам.
+    force_raw = (data or {}).get("force", True)
+    if isinstance(force_raw, str):
+        force = force_raw.strip().lower() not in ("0", "false", "no", "off", "")
+    else:
+        force = bool(force_raw)
+    mode = "hosts" if manual_hosts else ("force" if force else "plain")
     with _LOCK:
         if _STATE["state"] in ("starting", "running"):
             return {"status": "error", "message": "Уже запускается"}
@@ -79,8 +87,10 @@ def youtube_quic_start(ctx: AppContext, data: dict) -> dict:
             # force-quic на все origin (проверено: --origin-to-force-quic-on=*:443
             # работает и не требует поиска медиа-хостов). Ручные хосты оставляем
             # как экспертный режим.
-            hosts = manual_hosts or ["*"]
-            _set(state="running", phase="запуск браузера")
+            hosts = manual_hosts or (["*"] if force else [])
+            _set(state="running", phase=("запуск браузера"
+                                         + (" (без принудительного QUIC)"
+                                            if mode == "plain" else "")))
             res = youtube_probe.open_quic_session(
                 video_id, _profile(root), hosts=hosts, progress=_p)
             _set(phase="проверка протокола медиа")
@@ -91,7 +101,8 @@ def youtube_quic_start(ctx: AppContext, data: dict) -> dict:
             res = {**res, "media_check": check,
                    "h3_share": round(h3 / total, 2) if total else 0.0}
             _set(state="done", phase="браузер открыт",
-                 result={**res, "video_id": video_id, "hosts": hosts},
+                 result={**res, "video_id": video_id, "hosts": hosts,
+                         "mode": mode, "force_quic": bool(force)},
                  finished=time.time())
         except Exception as e:  # noqa: BLE001
             ui_debug(f"youtube_quic: {e}")

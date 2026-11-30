@@ -321,6 +321,7 @@ def _check_preset(root_dir: Path, cfg: AppConfig) -> Check:
         discord_voice=cfg.discord_voice, discord_voice_mode=cfg.discord_voice_mode,
         autohostlist=cfg.autohostlist,
         ipset_catchall=cfg.ipset_catchall,
+        youtube_ws_segment=getattr(cfg, "youtube_ws_segment", False),
     )
     # check_lua=False: проверка пресета не должна поднимать WinDivert и
     # валить «Пресет» при битом драйвере (F4 2026-11-15). Драйвер проверяют
