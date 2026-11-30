@@ -18,6 +18,12 @@ class ZapretStatus:
 
 
 class ZapretController:
+    """Управление winws2 текущей установки.
+
+    start/stop не потокобезопасны: их сериализует API (operation_guard).
+    status/is_running - read-only и могут вызываться параллельно с ними.
+    """
+
     def __init__(self, root_dir: Path, config_manager=None) -> None:
         self.root_dir = Path(root_dir)
         self.bin_dir = self.root_dir / "bin"
@@ -51,8 +57,13 @@ class ZapretController:
 
     def start(self, profile: str, game_filter_mode: str = "off", discord_voice: bool = False, discord_voice_mode: str = "", winws2_debug: bool = False, autohostlist: bool = False, ipset_catchall: bool = False, fake_blob: str = "", discord_alt: bool = False,
               youtube_ws_segment: bool = False) -> tuple[bool, str]:
+        """Запустить профиль; last_profile сохраняет вызывающий (API/UI)."""
         if not isinstance(profile, str):
             return False, "Profile must be a preset name string"
+        # profile приходит из API/импорта: не даём выйти за presets/.
+        if (not profile or "/" in profile or "\\" in profile
+                or profile in (".", "..")):
+            return False, f"Недопустимое имя пресета: {profile!r}"
 
         exe_path = self.winws2_path
         if exe_path is None:
@@ -83,8 +94,14 @@ class ZapretController:
         # ДО проверки, иначе кнопка «Запустить» воспроизводит ошибку установки.
         try:
             prepare_engine_environment(self.root_dir)
-        except Exception:
-            pass
+        except Exception as e:
+            # Не глотать причину: иначе провал подготовки движка выглядит
+            # как загадочная ошибка validate_args.
+            try:
+                from core.applog import log as _log
+                _log("zapret", f"prepare_engine_environment: {e!r}")
+            except Exception:
+                pass
         ok, err = validate_args(exe_path, args, cwd=self.root_dir)
         if not ok:
             return False, err
@@ -94,23 +111,39 @@ class ZapretController:
         from core.tcp_timestamps import enable_for_engine
         _ts_ok, ts_note = enable_for_engine()
 
-        ok, _proc = launch_winws2(self.root_dir, exe_path, args, timeout=5.0)
+        ok, proc = launch_winws2(self.root_dir, exe_path, args, timeout=5.0)
         if not ok:
             return False, "winws2.exe не удалось запустить (проверьте права администратора)"
+        # launch_winws2 уже ждёт живой winws2 до 5 с, но процесс мог умереть
+        # между последней проверкой и возвратом - не рапортуем успех мёртвому.
+        if proc is not None and proc.poll() is not None:
+            return False, (f"winws2.exe завершился сразу после запуска "
+                           f"(код {proc.returncode})")
 
+        # кэшируем PID, иначе
+        # отрицательный кэш после stop() мог бы на секунду показать «не запущен».
+        pid = getattr(proc, "pid", None)
+        if pid is not None:
+            self._cached_pid = pid
+            self._cached_pid_at = time.time()
+        else:
+            self._cached_pid = None
+            self._cached_pid_at = 0.0
         self.current_strategy = profile
         return True, "Запущен" + (f" ({ts_note})" if ts_note else "")
 
     def stop(self) -> bool:
+        """True - остановлен или уже не работал; False - не удалось убить."""
         pid = self.get_running_pid(force=True)
-        if pid is not None:
-            from core.proc import kill_pid
-            if kill_pid(pid, timeout=5):
-                self._cached_pid = None
-                self._cached_pid_at = 0.0
-                self.current_strategy = None
-                return True
-
+        if pid is None:
+            self.current_strategy = None
+            return True
+        from core.proc import kill_pid
+        if kill_pid(pid, timeout=5):
+            self._cached_pid = None
+            self._cached_pid_at = 0.0
+            self.current_strategy = None
+            return True
         return False
 
     def status(self) -> ZapretStatus:
@@ -127,7 +160,10 @@ class ZapretController:
 
     def get_running_pid(self, force: bool = False) -> Optional[int]:
         now = time.time()
-        if not force and self._cached_pid is not None and (now - self._cached_pid_at) < 1.0:
+        # _cached_pid_at=0 - «ещё не проверяли»; None с ненулевым at -
+        # закэшированное «процесса нет» (иначе status-поллинг сканирует
+        # процессы заново на каждом вызове).
+        if not force and self._cached_pid_at and (now - self._cached_pid_at) < 1.0:
             return self._cached_pid
         from core.proc import image_pids, process_image_path
         allowed = set()
