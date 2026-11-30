@@ -9,7 +9,8 @@ build_lite/build_portable и server._prepare_service_args).
 from __future__ import annotations
 
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
+from typing import Optional
 
 from core import games as games_store
 from core.applog import log as _applog
@@ -42,10 +43,54 @@ class ArgsCtx:
         return str(self.lists_dir)
 
 
+def _split_segments(tokens: list[str]) -> list[list[str]]:
+    segs: list[list[str]] = [[]]
+    for t in tokens:
+        if t == "--new":
+            segs.append([])
+        else:
+            segs[-1].append(t)
+    return segs
+
+
+def _arg_value(tokens: list[str], flag: str) -> str:
+    for i, t in enumerate(tokens):
+        if t == flag and i + 1 < len(tokens):
+            return tokens[i + 1]
+        if t.startswith(flag + "="):
+            return t.split("=", 1)[1]
+    return ""
+
+
+def _is_voice_segment(seg: list[str]) -> bool:
+    """Голосовой профиль - только по значению --filter-udp, не по пути."""
+    return VOICE_PORTS in _arg_value(seg, "--filter-udp")
+
+
+def _alt_tls_blob(ctx: ArgsCtx) -> Optional[Path]:
+    if not isinstance(ctx.fake_blob, str) or not ctx.fake_blob:
+        return None
+    alt_file = ctx.blobs_dir / f"tls_clienthello_{ctx.fake_blob}.bin"
+    if not alt_file.exists() and ctx.fake_blob.startswith("blob_"):
+        alt_file = ctx.blobs_dir / f"tls_clienthello_{ctx.fake_blob[5:]}.bin"
+    return alt_file if alt_file.exists() else None
+
+
+def _blob_basename(token: str) -> str:
+    name, sep, path = token.partition(":")
+    return PureWindowsPath((path if sep else name).lstrip("@")).name
+
+
+def _hostlist_basename(token: str) -> str:
+    value = token.split("=", 1)[1] if "=" in token else ""
+    return PureWindowsPath(value.lstrip("@")).name
+
+
 def _append_wf_udp_ports(tokens: list[str], ports: str) -> None:
     """Дописать порты в --wf-udp-out (его значение - следующий токен)."""
     for i, t in enumerate(tokens):
-        if t == "--wf-udp-out" and i + 1 < len(tokens):
+        if (t == "--wf-udp-out" and i + 1 < len(tokens)
+                and not tokens[i + 1].startswith("--")):
             cur = tokens[i + 1]
             have = cur.split(",")
             missing = [p for p in ports.split(",") if p and p not in have]
@@ -60,19 +105,14 @@ def transform_fake_blob(tokens: list[str], ctx: ArgsCtx) -> list[str]:
     параметр blob=<tls-blob> в ЛЮБОМ --lua-desync (fake, tls_fake_disorder,
     fakedsplit, ...) - seqovl_pattern (выравнивание перекрытия) и QUIC/HTTP
     блобы остаются родными (аудит T9 №5)."""
-    if not ctx.fake_blob:
-        return tokens
-    alt_file = ctx.blobs_dir / f"tls_clienthello_{ctx.fake_blob}.bin"
-    if not alt_file.exists() and ctx.fake_blob.startswith("blob_"):
-        # цифро-ключи сервер отдаёт в селект как "blob_<key>" (имена с цифры
-        # winws2 не принимает) - резолвим алиас к реальному файлу
-        alt_file = ctx.blobs_dir / f"tls_clienthello_{ctx.fake_blob[5:]}.bin"
-    if not alt_file.exists():
+    alt_file = _alt_tls_blob(ctx)
+    if alt_file is None:
         return tokens
     # имена --blob, чьи файлы - TLS clienthello (не quic/http)
     tls_blob_names = set()
     for i, t in enumerate(tokens):
-        if t == "--blob" and i + 1 < len(tokens) and "tls_clienthello_" in tokens[i + 1]:
+        if (t == "--blob" and i + 1 < len(tokens)
+                and _blob_basename(tokens[i + 1]).startswith("tls_clienthello_")):
             tls_blob_names.add(tokens[i + 1].split(":", 1)[0])
     tokens = list(tokens)
     tokens.insert(0, "--blob")
@@ -113,17 +153,11 @@ def transform_voice_udplen_rewrite(tokens: list[str], ctx: ArgsCtx) -> list[str]
     непрерывный), udplen вместо fake."""
     if ctx.voice_mode != "udplen":
         return tokens
-    segs: list[list[str]] = [[]]
-    for t in tokens:
-        if t == "--new":
-            segs.append([])
-        else:
-            segs[-1].append(t)
     rebuilt: list[str] = []
-    for si, seg in enumerate(segs):
+    for si, seg in enumerate(_split_segments(tokens)):
         if si > 0:
             rebuilt.append("--new")
-        is_voice = any(VOICE_PORTS in t for t in seg)
+        is_voice = _is_voice_segment(seg)
         i = 0
         while i < len(seg):
             t = seg[i]
@@ -177,7 +211,7 @@ def transform_user_lists(tokens: list[str], ctx: ArgsCtx) -> list[str]:
     ПЕРВЫЙ подходящий профиль; несколько --hostlist внутри профиля
     объединяются (hostlist.c AppendHostList). Добавление в конец затрагивало
     только последний (QUIC) блок - TCP-блоки юзерских доменов не видели.
-    Инжект - сразу после первого hostlist-токена. Ссылаемся на user-файлы
+    Инжект - перед первым hostlist-токеном. Ссылаемся на user-файлы
     ВСЕГДА (даже пустые): winws2 перечитывает hostlist/ipset на лету по mtime
     (проверено 2026-09-14), первая же правка применится без перезапуска.
     User + games домены - ОДИН union-файл и один --hostlist-токен вместо двух
@@ -192,14 +226,8 @@ def transform_user_lists(tokens: list[str], ctx: ArgsCtx) -> list[str]:
     # winws2 ANDs --ipset с --hostlist внутри профиля (§24.2): инжект
     # SNI-include в ipset-сегмент схлопнул бы catch-all до доменов юзера.
     # hostlist-exclude безопасен в обоих случаях.
-    segs: list[list[str]] = [[]]
-    for t in tokens:
-        if t == "--new":
-            segs.append([])
-        else:
-            segs[-1].append(t)
     out: list[str] = []
-    for i, seg in enumerate(segs):
+    for i, seg in enumerate(_split_segments(tokens)):
         if i > 0:
             out.append("--new")
         has_ipset = any(t.startswith("--ipset=") for t in seg)
@@ -237,12 +265,12 @@ def transform_gamefilter_segments(tokens: list[str], ctx: ArgsCtx) -> list[str]:
         # ПОСЛЕ подмены (transform_fake_blob), имя выбираем сами (аудит
         # 2026-10: alt_tls не доходил до игрового TLS).
         game_tls_blob = "google_tls"
-        if ctx.fake_blob:
-            _alt = ctx.blobs_dir / f"tls_clienthello_{ctx.fake_blob}.bin"
-            if not _alt.exists() and ctx.fake_blob.startswith("blob_"):
-                _alt = ctx.blobs_dir / f"tls_clienthello_{ctx.fake_blob[5:]}.bin"
-            if _alt.exists():
-                game_tls_blob = "alt_tls"
+        # alt_tls используем только если он реально объявлен предыдущим
+        # шагом: повторный exists() здесь давал ссылку без --blob при гонке.
+        if any(t == "--blob" and i + 1 < len(tokens)
+               and tokens[i + 1].startswith("alt_tls:")
+               for i, t in enumerate(tokens)):
+            game_tls_blob = "alt_tls"
         tokens.append(f"--lua-desync=fake:blob={game_tls_blob}:repeats=6")
     if ctx.game_filter_mode in ("udp", "both"):
         tokens.append("--new")
@@ -261,7 +289,9 @@ def transform_voice_segment(tokens: list[str], ctx: ArgsCtx) -> list[str]:
     Добавляем ТОЛЬКО пресетам без инлайн-голосового блока: у релизных он уже
     есть (fake - как есть, udplen - переписан трансформацией выше),
     добавление давало дубль профиля (аудит 2026-10: 9 сегментов вместо 8)."""
-    has_inline_voice = any(VOICE_PORTS in t for t in tokens)
+    tokens = list(tokens)
+    has_inline_voice = any(_is_voice_segment(seg)
+                           for seg in _split_segments(tokens))
     if ctx.voice_mode == "udplen" and not has_inline_voice:
         tokens.append("--new")
         tokens.append(f"--filter-udp={VOICE_PORTS}")
@@ -284,6 +314,7 @@ def transform_game_udp_pool(tokens: list[str], ctx: ArgsCtx) -> list[str]:
     repeats/cutoff; порты - списком, CIDR всех правил группы - в общий
     pool-файл. fake с payload=all обязателен: lua не трогает unknown-UDP
     (игровой трафик) без явного аргумента."""
+    tokens = list(tokens)
     game_rules = games_store.enabled_udp_rules(games_store.load_games(ctx.root_dir))
     if game_rules and ctx.game_filter_mode in ("udp", "both"):
         # GameFilter уже ловит HIGH_PORTS с payload=all: отдельные игровые
@@ -308,6 +339,7 @@ def transform_game_udp_pool(tokens: list[str], ctx: ArgsCtx) -> list[str]:
         # Группируем и по наличию подсетей: правила без CIDR идут «широким»
         # пулом без --ipset (весь трафик на порту - для ручных правил игр).
         groups: dict[tuple[int, int, bool], list[dict]] = {}
+        built = 0
         for rule in game_rules:
             wide = not rule["cidrs"]
             groups.setdefault((rule["cutoff"], rule["repeats"], wide),
@@ -334,8 +366,9 @@ def transform_game_udp_pool(tokens: list[str], ctx: ArgsCtx) -> list[str]:
                     f"repeats={repeats}:payload=all"]
             _append_wf_udp_ports(tokens, ports)
             tokens += seg
+            built += 1
         _applog("games", f"UDP-пул: rules={len(game_rules)} "
-                         f"pools={len(groups)} "
+                         f"pools={built} "
                          f"wide={sum(1 for k in groups if k[2])}")
     return tokens
 
@@ -349,20 +382,16 @@ def transform_ipset_include_dup(tokens: list[str], ctx: ArgsCtx) -> list[str]:
     матчинг по IP назначения."""
     if not (ctx.ipset_inc_path and not ctx.ipset_catchall):
         return tokens
-    segs: list[list[str]] = [[]]
-    for t in tokens:
-        if t == "--new":
-            segs.append([])
-        else:
-            segs[-1].append(t)
     out_segs: list[list[str]] = []
-    for seg in segs:
+    for seg in _split_segments(tokens):
         out_segs.append(seg)
-        if not any(t.startswith("--hostlist=") and "list-general.txt" in t for t in seg):
+        if not any(t.startswith("--hostlist=")
+                   and _hostlist_basename(t) == "list-general.txt" for t in seg):
             continue
         dup: list[str] = []
         for t in seg:
-            if t.startswith("--hostlist=") and "list-general.txt" in t:
+            if (t.startswith("--hostlist=")
+                    and _hostlist_basename(t) == "list-general.txt"):
                 dup.append(f"--ipset={ctx.ipset_inc_path}")
                 dup.append(f"--ipset-exclude={ctx.lists_base}\\ipset-exclude.txt")
                 if ctx.ipset_excl_path:
@@ -382,14 +411,13 @@ def transform_discord_alt(tokens: list[str], ctx: ArgsCtx) -> list[str]:
     затрагивается. Для сетей, где drop-режим не бьёт холодный старт."""
     if not ctx.discord_alt:
         return tokens
-    segs_alt: list[list[str]] = [[]]
-    for t in tokens:
-        if t == "--new":
-            segs_alt.append([])
-        else:
-            segs_alt[-1].append(t)
+    segs_alt = _split_segments(tokens)
     for seg in segs_alt:
-        if not any(t.startswith("--hostlist=") and "list-discord" in t for t in seg):
+        if _is_voice_segment(seg):
+            continue
+        if not any(t.startswith("--hostlist=")
+                   and _hostlist_basename(t).startswith("list-discord")
+                   for t in seg):
             continue
         for i, t in enumerate(seg):
             if t.startswith("--lua-desync=") and ":nodrop" not in t:
@@ -404,7 +432,10 @@ def transform_debug(tokens: list[str], ctx: ArgsCtx) -> list[str]:
         return tokens
     debug_file = ctx.root_dir / "debug_winws2.log"
     if not debug_file.exists():
-        debug_file.write_text("")
+        # append, не write_text(""): другой запуск мог создать файл между
+        # exists() и открытием - write_text обнулил бы уже записанные данные.
+        with debug_file.open("a", encoding="utf-8"):
+            pass
     return tokens + [f"--debug=@{debug_file}"]
 
 
