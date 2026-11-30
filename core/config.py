@@ -153,68 +153,87 @@ class ConfigManager:
         self.root_dir = Path(root_dir)
         self.config_path = self.root_dir / "zapret2_config.json"
         self._config: Optional[AppConfig] = None
+        self._lock = threading.RLock()
 
     def load(self) -> AppConfig:
-        if self._config is not None:
+        with self._lock:
+            if self._config is not None:
+                return self._config
+            known: dict = {}
+            cfg: AppConfig
+            if self.config_path.exists():
+                try:
+                    # utf-8-sig: BOM из «Блокнота» не должен сбрасывать конфиг.
+                    data = json.loads(self.config_path.read_text(encoding="utf-8-sig"))
+                    if not isinstance(data, dict):
+                        raise ValueError("config root is not an object")
+                    # Отбрасываем ключи вне AppConfig (старые/чужие поля),
+                    # иначе TypeError валит загрузку и теряется last_profile.
+                    known = {k: v for k, v in data.items()
+                             if k in AppConfig.__dataclass_fields__}
+                    known = normalize_config(known)
+                    cfg = AppConfig(**known)
+                except (OSError, ValueError, TypeError, AttributeError) as e:
+                    _warn(f"load failed: {e}; карантин и дефолт")
+                    self._quarantine_bad_config()
+                    cfg = AppConfig(root_dir=str(self.root_dir))
+            else:
+                cfg = AppConfig(root_dir=str(self.root_dir))
+            # root_dir - свойство менеджера, а не ручной правки файла.
+            cfg.root_dir = str(self.root_dir)
+            # Миграция старых конфигов (bool discord_voice без discord_voice_mode).
+            if "discord_voice_mode" not in known and cfg.discord_voice:
+                cfg.discord_voice_mode = "fake"
+            self._config = cfg
             return self._config
-        known: dict = {}
-        if self.config_path.exists():
-            try:
-                # utf-8-sig: BOM из «Блокнота» не должен сбрасывать конфиг.
-                data = json.loads(self.config_path.read_text(encoding="utf-8-sig"))
-                if not isinstance(data, dict):
-                    raise ValueError("config root is not an object")
-                # Отбрасываем ключи вне AppConfig (старые/чужие поля),
-                # иначе TypeError валит загрузку и теряется last_profile.
-                known = {k: v for k, v in data.items()
-                         if k in AppConfig.__dataclass_fields__}
-                known = normalize_config(known)
-                self._config = AppConfig(**known)
-            except (OSError, ValueError, TypeError, AttributeError):
-                self._quarantine_bad_config()
-                self._config = AppConfig(root_dir=str(self.root_dir))
-        else:
-            self._config = AppConfig(root_dir=str(self.root_dir))
-        # Миграция старых конфигов (bool discord_voice без discord_voice_mode).
-        if "discord_voice_mode" not in known and self._config.discord_voice:
-            self._config.discord_voice_mode = "fake"
-        return self._config
 
     def _quarantine_bad_config(self) -> None:
         """Не терять исходник, если config валиден как JSON, но не объект."""
         bad = self.config_path.with_suffix(self.config_path.suffix + ".bad")
+        if bad.exists():
+            i = 1
+            while True:
+                candidate = bad.with_name(f"{bad.name}.{i}")
+                if not candidate.exists():
+                    bad = candidate
+                    break
+                i += 1
         try:
             self.config_path.replace(bad)
-        except OSError:
-            pass
+        except OSError as e:
+            _warn(f"карантин {self.config_path.name} не удался: {e}")
 
     def save(self, config: AppConfig) -> bool:
-        tmp: Optional[Path] = None
-        try:
-            # Нормализуем и в памяти, и на диске: битый объект от внешнего
-            # кода (импорт/тесты) не должен осесть в кэше/конфиге.
-            known = normalize_config(
-                {name: getattr(config, name)
-                 for name in AppConfig.__dataclass_fields__})
-            normalized = AppConfig(**known)
-            # атомарная запись (L5): обрыв посреди write_text делал конфиг
-            # битым json - сбрасывался в дефолт. Уникальное имя temp: два
-            # параллельных POST /api/config сталкивались на общем .tmp
-            # (аудит 2026-10)
-            tmp = self.config_path.with_name(
-                f"{self.config_path.name}.{os.getpid()}."
-                f"{threading.get_ident()}.tmp")
-            tmp.write_text(
-                json.dumps(asdict(normalized), indent=2, ensure_ascii=False),
-                encoding="utf-8",
-            )
-            os.replace(tmp, self.config_path)
-            self._config = normalized
-            return True
-        except OSError:
+        with self._lock:
+            tmp: Optional[Path] = None
             try:
-                if tmp is not None:
-                    tmp.unlink(missing_ok=True)
-            except OSError:
-                pass
-            return False
+                # Нормализуем и в памяти, и на диске: битый объект от внешнего
+                # кода (импорт/тесты) не должен осесть в кэше/конфиге.
+                known = normalize_config(
+                    {name: getattr(config, name)
+                     for name in AppConfig.__dataclass_fields__})
+                normalized = AppConfig(**known)
+                # root_dir - свойство менеджера, а не переданного объекта.
+                normalized.root_dir = str(self.root_dir)
+                # атомарная запись (L5): обрыв посреди write_text делал конфиг
+                # битым json - сбрасывался в дефолт. Уникальное имя temp: два
+                # параллельных POST /api/config сталкивались на общем .tmp
+                # (аудит 2026-10)
+                tmp = self.config_path.with_name(
+                    f"{self.config_path.name}.{os.getpid()}."
+                    f"{threading.get_ident()}.tmp")
+                tmp.write_text(
+                    json.dumps(asdict(normalized), indent=2, ensure_ascii=False),
+                    encoding="utf-8",
+                )
+                os.replace(tmp, self.config_path)
+                self._config = normalized
+                return True
+            except (OSError, AttributeError, TypeError, ValueError) as e:
+                _warn(f"save failed: {e}")
+                try:
+                    if tmp is not None:
+                        tmp.unlink(missing_ok=True)
+                except OSError:
+                    pass
+                return False
