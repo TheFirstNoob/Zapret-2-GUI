@@ -113,3 +113,17 @@ def test_battery_service_not_controlled(monkeypatch, tmp_path):
     assert st["state"] == "done"
     assert st["result"]["verdict"]["code"] == "service_not_controlled"
     assert st["result"]["bypass_ok"] == st["result"]["bypass_total"] == 3
+
+
+def test_retry_vn_not_counted_as_success(monkeypatch):
+    """Retry/Version Negotiation — ответ сервера, но не подтверждённый ServerHello."""
+    monkeypatch.setattr(qb, "PROBES_PER_TARGET", 2)
+    monkeypatch.setattr(qb.quic_raw, "quic_probe",
+                        lambda *a, **k: {"ok": True, "server_hello": False,
+                                         "retry": 1, "vn": 0, "handshake": 0,
+                                         "n_datagrams": 1, "elapsed_ms": 5.0,
+                                         "details": ["Retry"]})
+    arm = qb._run_arm([("rr1---sn-x.googlevideo.com", "1.2.3.4")], "native",
+                      lambda *_: None)
+    assert arm["ok"] == 0 and arm["total"] == 2
+    assert arm["retry"] == 2

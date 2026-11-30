@@ -75,19 +75,27 @@ def _run_arm(targets: list[tuple[str, str]], label: str,
                         "total": len(probes), "targets": targets, "probes": probes}
             progress(f"{label}: {host} -> {ip}")
             r = quic_raw.quic_probe(ip, 443, sni=host, timeout=TIMEOUT_S)
-            good = bool(r.get("ok"))
+            # Только расшифрованный ServerHello = подтверждённый Initial.
+            good = bool(r.get("server_hello", r.get("ok")))
             if good:
                 ok += 1
             probes.append({
                 "host": host,
                 "ip": ip,
                 "ok": good,
+                "server_hello": good,
+                "retry": int(r.get("retry") or 0),
+                "vn": int(r.get("vn") or 0),
+                "handshake": int(r.get("handshake") or 0),
                 "n_datagrams": r.get("n_datagrams"),
                 "ms": r.get("elapsed_ms"),
                 "details": (r.get("details") or [])[:3],
             })
     return {"arm": label, "cancelled": False, "ok": ok,
-            "total": len(probes), "targets": targets, "probes": probes}
+            "total": len(probes), "targets": targets,
+            "retry": sum(p.get("retry", 0) for p in probes),
+            "vn": sum(p.get("vn", 0) for p in probes),
+            "probes": probes}
 
 
 def _target_stats(arm: Optional[dict]) -> list[dict]:

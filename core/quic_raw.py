@@ -451,13 +451,20 @@ def quic_probe(ip: str, port: int, sni: str, timeout: float = 3.5, bind_port: in
         parsed.extend(describe_quic_datagram(d, dcid, scid))
     r["responses"] = parsed
     r["n_datagrams"] = len(datas)
-    ok = False
+    # Строгая метрика: успех — ТОЛЬКО расшифрованный ServerHello с нашим CID.
+    # Retry / Version Negotiation / нерасшифрованный Handshake — это ответы
+    # сервера, но не подтверждение прохождения Initial: считать их "ok" нельзя
+    # (иначе блобы/плечи сравниваются по ложноположительным).
+    server_hello = False
+    handshake = 0
+    retry = 0
+    vn = 0
     details = []
     for p in parsed:
         if p.get("kind") == "initial" and p.get("decrypted"):
             tl = p.get("tls") or []
             if any(m.get("type") == 2 for m in tl):
-                ok = True
+                server_hello = True
                 details.append("ServerHello")
             for m in tl:
                 if m.get("type") == 21:
@@ -466,15 +473,19 @@ def quic_probe(ip: str, port: int, sni: str, timeout: float = 3.5, bind_port: in
                 if f.get("f") == "CONNECTION_CLOSE":
                     details.append(f"CONNECTION_CLOSE({f.get('error_code')})")
         elif p.get("kind") == "handshake":
-            ok = True
+            handshake += 1
             details.append("HandshakePacket")
         elif p.get("kind") == "retry":
-            ok = True
+            retry += 1
             details.append("Retry")
         elif p.get("kind") == "version_negotiation":
-            ok = True
+            vn += 1
             details.append("VersionNegotiation")
-    r["ok"] = ok
+    r["server_hello"] = server_hello
+    r["handshake"] = handshake
+    r["retry"] = retry
+    r["vn"] = vn
+    r["ok"] = server_hello
     r["details"] = details
     if not datas and err:
         r["ok"] = False
