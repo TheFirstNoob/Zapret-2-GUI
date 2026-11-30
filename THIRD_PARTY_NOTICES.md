@@ -54,9 +54,9 @@ SOFTWARE.
   (установка/удаление службы), синхронизация `hosts.txt`, пресеты для
   сравнения в тестах, бинарные блобы из `blobs/` — `ACTIVE_DISCORD_UDP.bin`,
   `ACTIVE_GAME_UDP.bin`, `stun2.bin` (образцы UDP-пакетов для fake-режима).
-- Для тестовых пресетов YouTube WS: [`wssize-compensate.lua`](lua/wssize-compensate.lua),
+- YouTube TCP-сегмент (wssize, opt-in в 0.13): [`wssize-compensate.lua`](lua/wssize-compensate.lua),
   [исходник Flowseal](https://github.com/Flowseal/zapret-discord-youtube/blob/d6d629e319a1fef72f6c92226b21e85e56d178bc/lua/wssize-compensate.lua).
-  Текст MIT сохранён в заголовке Lua-файла.
+  Используется в toggle GUI и lite-батниках; текст MIT сохранён в заголовке Lua-файла.
 
 ## Runnin4ik/dpi-detector — данные ASN/DPI-проб
 
