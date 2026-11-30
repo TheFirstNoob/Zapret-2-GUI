@@ -478,8 +478,12 @@ public-аналитика ntc.party/Habr) + community-индекс Flowseal disc
 
 Практические выводы для сборки: добавили быстрый чек
 `/api/youtube-report-mapping` («Куда направляет Google»), пишем
-`report_mapping` в лог QUIC-батареи, а discovery медиа-хостов теперь имеет
-fallback через `ytInitialPlayerResponse` + ручной ввод хоста из F12.
+`report_mapping` в лог QUIC-батареи. **Discovery медиа-хостов для
+force-QUIC больше не нужен вообще:** `--origin-to-force-quic-on=*:443`
+(Chromium wildcard) работает — проверено на живом ролике: 7.04 МБ/20 с,
+480p, 0 фризов, старт 234 мс. Это устраняет целый класс отказов «ролик
+играет, а хост не нашёлся» (consent/бот-чек/автоплей в чистом профиле).
+Ручной ввод хоста оставлен только как экспертный режим API (`hosts`).
 
 ## 3. Пресеты
 

@@ -586,13 +586,7 @@
                   <button type="button" class="btn" id="yqCloseBtn">Закрыть окно</button>
                 </div>
               </div>
-              <div class="diag-idle-note" id="yqHint">Поиск медиа-хостов ~10–15 с, затем отдельное окно Edge без входа в аккаунт.<button type="button" class="param-help" aria-label="Пояснение: как это работает" data-popover-title="Как это работает" data-popover="Программа ищет реальные медиа-хосты ролика (rr…googlevideo.com) и открывает его в отдельном окне Edge с флагом --origin-to-force-quic-on: только в этом окне медиа принудительно идёт по QUIC. Ваш браузер, профиль и настройки не меняются. Это тестовый пробник, а не постоянный обход.">?</button></div>
-              <div class="diag-idle-note" id="yqFallback" hidden>
-                <label class="yd-label">Медиа-хост вручную (F12 → Network → rr…googlevideo.com)
-                  <input class="yd-input" id="yqHost" type="text" spellcheck="false" placeholder="rr3---sn-xxxx.googlevideo.com">
-                </label>
-                <div class="diag-idle-note">Если автопоиск не смог запустить ролик в чистом профиле (бот-чек/consent), вставьте хост из F12 и повторите — окно откроется без автопоиска.</div>
-              </div>
+              <div class="diag-idle-note" id="yqHint">Откроется отдельное окно Edge без входа в аккаунт; QUIC принудительно для всех хостов — поиск медиа-хостов не нужен.<button type="button" class="param-help" aria-label="Пояснение: как это работает" data-popover-title="Как это работает" data-popover="Открывает ролик в отдельном окне Edge с --origin-to-force-quic-on=*:443: медиа принудительно идёт по QUIC. Окно с чистым профилем, ваш браузер и настройки не меняются. Это тестовый пробник, а не постоянный обход; вход в аккаунт не выполняется.">?</button></div>
               <div class="diag-idle-note" id="yqStatus">Не запускалось.</div>
             </div>
 

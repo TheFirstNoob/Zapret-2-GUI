@@ -76,19 +76,10 @@ def youtube_quic_start(ctx: AppContext, data: dict) -> dict:
         try:
             def _p(text: str) -> None:
                 _set(phase=text)
-            if manual_hosts:
-                hosts = manual_hosts
-                _p("использую медиа-хост из поля")
-            else:
-                hosts = youtube_probe.discover_media_hosts(video_id, progress=_p)
-            if not hosts:
-                _set(state="error", phase="ошибка",
-                     error="Не удалось определить медиа-хосты: ролик не начал загрузку "
-                           "в чистом профиле (возможен consent/бот-чек/автоплей). "
-                           "Вставьте rr…googlevideo.com из F12 в поле «медиа-хост вручную» "
-                           "и повторите.",
-                     finished=time.time())
-                return
+            # force-quic на все origin (проверено: --origin-to-force-quic-on=*:443
+            # работает и не требует поиска медиа-хостов). Ручные хосты оставляем
+            # как экспертный режим.
+            hosts = manual_hosts or ["*"]
             _set(state="running", phase="запуск браузера")
             res = youtube_probe.open_quic_session(
                 video_id, _profile(root), hosts=hosts, progress=_p)
