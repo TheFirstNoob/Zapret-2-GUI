@@ -87,8 +87,18 @@ const DiagnosticsPage = {
       const active = r.state === 'starting' || r.state === 'running';
       $('yqStartBtn').disabled = active;
       if (r.state === 'done') {
-        $('yqStatus').textContent = 'Окно открыто: ' + (r.result && r.result.url ? r.result.url : '') +
-          ' · порт ' + (r.result && r.result.port ? r.result.port : '?');
+        const res = r.result || {};
+        const h3 = res.h3_share;
+        const mc = res.media_check || {};
+        const bytes = mc.media_bytes || 0;
+        let detail = '';
+        if (h3 != null) {
+          detail += ' · QUIC: ' + Math.round(h3 * 100) + '%';
+          if (!h3) detail += ' (не подтверждён — проверьте Protocol в F12)';
+        }
+        if (bytes) detail += ' · медиа ' + (bytes / 1048576).toFixed(1) + ' МБ';
+        $('yqStatus').textContent = 'Окно открыто: ' +
+          (res.url ? res.url : '') + ' · порт ' + (res.port ? res.port : '?') + detail;
       } else if (r.state === 'error') {
         $('yqStatus').textContent = 'Ошибка: ' + (r.error || 'неизвестно');
       } else if (active) {

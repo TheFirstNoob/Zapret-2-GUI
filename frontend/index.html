@@ -588,6 +588,7 @@
               </div>
               <div class="diag-idle-note" id="yqHint">Откроется отдельное окно Edge без входа в аккаунт; QUIC принудительно для всех хостов — поиск медиа-хостов не нужен.<button type="button" class="param-help" aria-label="Пояснение: как это работает" data-popover-title="Как это работает" data-popover="Открывает ролик в отдельном окне Edge с --origin-to-force-quic-on=*:443: медиа принудительно идёт по QUIC. Окно с чистым профилем, ваш браузер и настройки не меняются. Это тестовый пробник, а не постоянный обход; вход в аккаунт не выполняется.">?</button></div>
               <div class="diag-idle-note" id="yqStatus">Не запускалось.</div>
+              <div class="diag-idle-note">Если окно открылось, а видео не пошло: в этом окне F12 → Network → фильтр <code>videoplayback</code>, пришлите Protocol (h3/http2) и Remote Address; затем проверьте узлы кэша и QUIC-батарею ниже.</div>
             </div>
 
             <details class="panel-details" id="youtubeDiagnostics">
