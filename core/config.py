@@ -140,7 +140,7 @@ def normalize_config(data: dict) -> dict:
         out["game_filter_mode"] = _coerce_choice(
             "game_filter_mode", out["game_filter_mode"], GAME_FILTER_MODES, "off")
     for name in _BOOL_FIELDS:
-        if name in out and name != "discord_voice":
+        if name in out:
             out[name] = _coerce_bool(name, out[name])
     for name in _STR_FIELDS:
         if name in out:
