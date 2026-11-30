@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Optional
 
 from core import quic_raw
+from core import report_mapping
 from core import service_manager
 from core import youtube_delivery as yd
 from core import youtube_probe
@@ -180,7 +181,10 @@ def battery_start(ctx: AppContext, data: dict) -> dict:
             def _p(text: str) -> None:
                 _set(phase=text)
 
-            _set(state="running", phase="поиск медиа-хостов")
+            _set(state="running", phase="проверка report_mapping")
+            mapping = report_mapping.fetch()
+
+            _set(phase="поиск медиа-хостов")
             hosts: list[str] = []
             if video_id:
                 try:
@@ -258,6 +262,7 @@ def battery_start(ctx: AppContext, data: dict) -> dict:
                 "service_was_running": was_running,
                 "service_restored": service_manager.status() == "running",
                 "cancelled": cancelled,
+                "report_mapping": mapping,
                 "targets_native": _target_stats(native),
                 "targets_bypass": _target_stats(bypass),
                 "native": native,
@@ -275,6 +280,7 @@ def battery_start(ctx: AppContext, data: dict) -> dict:
                          "bypass_ok": bypass.get("ok"), "bypass_total": bypass.get("total"),
                          "targets": len(targets),
                          "hosts": hosts,
+                         "report_mapping": mapping,
                          "targets_native": _target_stats(native),
                          "targets_bypass": _target_stats(bypass),
                          "verdict": verdict},

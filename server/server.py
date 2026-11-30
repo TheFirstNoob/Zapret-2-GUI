@@ -18,7 +18,8 @@ from server import (api_blobs, api_cdn, api_config, api_contested,
                     api_games, api_info, api_lists, api_probe, api_reports,
                     api_service, api_tester, api_update,
                     api_youtube_delivery, api_youtube_nodes, api_youtube_quic,
-                    api_youtube_quic_battery, session_recovery)
+                    api_youtube_quic_battery, api_youtube_report,
+                    session_recovery)
 
 
 CONTENT_TYPES = {
@@ -108,6 +109,7 @@ _GET_ROUTES: dict[str, tuple] = {
     "/api/youtube-quic/status": (api_youtube_quic.youtube_quic_status, ("@ctx",)),
     "/api/youtube-quic-battery/status": (api_youtube_quic_battery.youtube_quic_battery_status, ("@ctx",)),
     "/api/youtube-quic-battery/report": (api_youtube_quic_battery.youtube_quic_battery_report, ("@ctx",)),
+    "/api/youtube-report-mapping": (api_youtube_report.youtube_report_mapping, ("@ctx",)),
 }
 
 _POST_ROUTES: dict[str, tuple] = {

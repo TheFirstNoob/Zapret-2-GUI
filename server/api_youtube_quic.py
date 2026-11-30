@@ -6,6 +6,7 @@
 """
 from __future__ import annotations
 
+import re
 import threading
 import time
 from pathlib import Path
@@ -23,6 +24,32 @@ def _profile(root: Path) -> Path:
     return Path(root) / "logs" / "yt_quic_profile"
 
 
+def _manual_hosts(data: dict) -> list[str]:
+    """Медиа-хосты, вставленные вручную (F12: rr…googlevideo.com).
+
+    Нужны, когда авто-discovery не смог запустить ролик в чистом профиле
+    (consent/бот-чек/автоплей) - тогда пользователь копирует хост из F12.
+    """
+    raw = (data or {}).get("hosts")
+    if raw is None:
+        raw = (data or {}).get("host")
+    items: list[str] = []
+    if isinstance(raw, str):
+        items = re.split(r"[\s,;]+", raw)
+    elif isinstance(raw, (list, tuple)):
+        items = [str(x) for x in raw]
+    out: list[str] = []
+    for item in items:
+        h = item.strip().lower()
+        if not h:
+            continue
+        h = re.sub(r"^[a-z]+://", "", h)
+        h = h.split("/")[0].split(":")[0]
+        if h.endswith(".googlevideo.com") and h not in out:
+            out.append(h)
+    return out[:8]
+
+
 def _set(**kw) -> None:
     with _LOCK:
         _STATE.update(kw)
@@ -33,6 +60,11 @@ def youtube_quic_start(ctx: AppContext, data: dict) -> dict:
     video_id = yd.parse_video_id(url)
     if not video_id:
         return {"status": "error", "message": "Нужна корректная ссылка YouTube"}
+    manual_hosts = _manual_hosts(data)
+    raw_hosts = (data or {}).get("hosts") or (data or {}).get("host")
+    if raw_hosts and not manual_hosts:
+        return {"status": "error",
+                "message": "Указанный хост не похож на медиа-хост: нужен rr…googlevideo.com"}
     with _LOCK:
         if _STATE["state"] in ("starting", "running"):
             return {"status": "error", "message": "Уже запускается"}
@@ -44,10 +76,17 @@ def youtube_quic_start(ctx: AppContext, data: dict) -> dict:
         try:
             def _p(text: str) -> None:
                 _set(phase=text)
-            hosts = youtube_probe.discover_media_hosts(video_id, progress=_p)
+            if manual_hosts:
+                hosts = manual_hosts
+                _p("использую медиа-хост из поля")
+            else:
+                hosts = youtube_probe.discover_media_hosts(video_id, progress=_p)
             if not hosts:
                 _set(state="error", phase="ошибка",
-                     error="Не удалось определить медиа-хосты (ролик не начал загрузку)",
+                     error="Не удалось определить медиа-хосты: ролик не начал загрузку "
+                           "в чистом профиле (возможен consent/бот-чек/автоплей). "
+                           "Вставьте rr…googlevideo.com из F12 в поле «медиа-хост вручную» "
+                           "и повторите.",
                      finished=time.time())
                 return
             _set(state="running", phase="запуск браузера")
@@ -60,7 +99,8 @@ def youtube_quic_start(ctx: AppContext, data: dict) -> dict:
             total = sum(int(v) for v in protos.values())
             res = {**res, "media_check": check,
                    "h3_share": round(h3 / total, 2) if total else 0.0}
-            _set(state="done", phase="браузер открыт", result={**res, "video_id": video_id},
+            _set(state="done", phase="браузер открыт",
+                 result={**res, "video_id": video_id, "hosts": hosts},
                  finished=time.time())
         except Exception as e:  # noqa: BLE001
             ui_debug(f"youtube_quic: {e}")

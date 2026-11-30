@@ -278,6 +278,43 @@ ENSURE_PLAY_JS = """(() => {
   return 'playing';
 })()"""
 
+CONSENT_JS = """(() => {
+  const cands = Array.from(document.querySelectorAll('button, tp-yt-paper-button, a'));
+  for (const b of cands) {
+    const t = ((b.innerText || b.getAttribute('aria-label') || '') + '').trim().toLowerCase();
+    if (/accept all|принять все|согласен|i agree|accept/.test(t)) {
+      try { b.click(); return 'consent'; } catch (e) {}
+    }
+  }
+  const btn = document.querySelector('form[action*="consent"] button, button[aria-label*="Accept"]');
+  if (btn) { try { btn.click(); return 'consent2'; } catch (e) {} }
+  return '';
+})()"""
+
+PLAYER_HOST_JS = """(() => {
+  try {
+    const pr = window.ytInitialPlayerResponse || {};
+    const sd = pr.streamingData || {};
+    const urls = [];
+    if (sd.serverAbrStreamingUrl) urls.push(sd.serverAbrStreamingUrl);
+    (sd.adaptiveFormats || []).forEach(f => { if (f && f.url) urls.push(f.url); });
+    (sd.formats || []).forEach(f => { if (f && f.url) urls.push(f.url); });
+    for (const u of urls) {
+      try {
+        const h = new URL(u, location.href).hostname;
+        if (h && h.endsWith('.googlevideo.com')) return h;
+      } catch (e) {}
+    }
+    for (const r of performance.getEntriesByType('resource')) {
+      try {
+        const h = new URL(r.name).hostname;
+        if (h && h.endsWith('.googlevideo.com')) return h;
+      } catch (e) {}
+    }
+  } catch (e) {}
+  return '';
+})()"""
+
 STATE_JS = """(() => {
   const p = document.getElementById('movie_player');
   const v = document.querySelector('video');
@@ -427,6 +464,7 @@ def _run_pass(browser: str, url: str, *, window_s: float, quality: str,
         cdp.wait(cdp.send("Page.navigate", {"url": url}, sid), time.monotonic() + 20)
         deadline = nav_at + (discover_s or window_s) + 8
         next_sample = nav_at + 1.0
+        next_discover = nav_at + 2.0
         last_bytes = 0
         started = False
         while time.monotonic() < deadline:
@@ -473,6 +511,22 @@ def _run_pass(browser: str, url: str, *, window_s: float, quality: str,
             if discover_s:
                 if out["media_hosts"]:
                     break
+                if time.monotonic() >= next_discover:
+                    next_discover = time.monotonic() + 2.0
+                    # YouTube в чистом профиле может стоять на consent-странице
+                    # или не запускать автоплей - подталкиваем и заодно пробуем
+                    # вытащить хост из ytInitialPlayerResponse, даже если медиа
+                    # ещё не пошло (именно этот случай ломал discovery у юзеров).
+                    try:
+                        cdp.eval_js(sid, CONSENT_JS, user_gesture=True)
+                        cdp.eval_js(sid, ENSURE_PLAY_JS, user_gesture=True)
+                        host = cdp.eval_js(sid, PLAYER_HOST_JS)
+                        if (isinstance(host, str) and host.endswith(".googlevideo.com")
+                                and host not in out["media_hosts"]):
+                            out["media_hosts"].append(host)
+                            break
+                    except Exception:  # noqa: BLE001
+                        pass
                 continue
             if max_bytes and out["media_bytes"] >= max_bytes:
                 break

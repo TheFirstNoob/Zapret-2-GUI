@@ -567,116 +567,124 @@
             <div class="diag-idle-note" id="discordFixScanResult" hidden></div>
           </div>
 
-          <div class="panel" id="ydPanel">
-            <div class="card-head">
-              <div class="head-icon">▶</div>
-              <div class="head-text">
-                <div class="head-title">Проверка доставки YouTube</div>
-                <div class="head-desc">Сравнивает воспроизведение двух роликов в отдельном окне браузера без вашего профиля. Это диагностика, а не обход и не ускорение.</div>
+          <section class="panel" id="youtubePanel" aria-labelledby="youtubeTitle">
+            <header class="card-head">
+              <div class="head-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m8 5 12 7-12 7Z"/></svg>
               </div>
-            </div>
-            <div class="yd-form">
-              <label class="yd-label">Ролик, который обычно работает
-                <input class="yd-input" id="ydReferenceUrl" type="text" spellcheck="false" placeholder="https://www.youtube.com/watch?v=…">
-              </label>
-              <label class="yd-label">Ролик, с которым возникают проблемы
-                <input class="yd-input" id="ydProblemUrl" type="text" spellcheck="false" placeholder="https://www.youtube.com/watch?v=…">
-              </label>
-              <div class="yd-actions">
-                <button class="btn btn-primary" id="ydStartBtn">Сравнить воспроизведение</button>
-                <button class="btn btn-warn" id="ydCancelBtn" hidden>Отменить</button>
-              </div>
-            </div>
-            <div class="diag-idle-note" id="ydStatus">Проверка не запускалась.</div>
-            <div class="diag-idle-note">Откроется отдельное окно браузера без входа в аккаунт: не сворачивайте его. Один ролик — до 30 с наблюдения и ~5 МБ трафика. Результат показывает только факт деградации, но не её причину.</div>
-            <div id="ydResults" hidden>
-              <div class="yd-compare" id="ydCompare"></div>
-              <table class="yd-table" id="ydTable">
-                <thead><tr><th>Ролик</th><th>Старт</th><th>Продвижение</th><th>Паузы</th><th>Буфер мин.</th><th>Кадр</th><th>Вердикт</th></tr></thead>
-                <tbody id="ydTableBody"></tbody>
-              </table>
-            </div>
-          </div>
+              <h2 class="head-title" id="youtubeTitle">YouTube<button type="button" class="param-help" aria-label="Пояснение: раздел YouTube" data-popover-title="YouTube: обход и диагностика" data-popover="Главное действие — открыть проблемный ролик в отдельном окне Edge с принудительным QUIC: транспорт идёт по HTTP/3, аккаунт и профиль не нужны. Если видео зависает на 19–30 секунде — это промах кэша локального узла провайдера (обход DPI такое не лечит, нужен другой маршрут или рабочий узел). HTTP 403 на videoplayback чаще всего означает несовпадение IP между страницей и медиа (VPN/сплит) либо слишком агрессивный desync. Остальные инструменты — в «Диагностике и сборе логов».">?</button></h2>
+              <span class="meta" id="youtubePreset" hidden></span>
+            </header>
 
-          <div class="panel" id="ynPanel">
-            <div class="card-head">
-              <div class="head-icon">◇</div>
-              <div class="head-text">
-                <div class="head-title">Кэши YouTube (тест)</div>
-                <div class="head-desc">Проверяет узлы rr1–rr8 одного пула кэшей: DNS, TCP 443, TLS, HTTP/80. Показывает, сломан ли весь пул или отдельные узлы, и где возможен hosts-пин.</div>
+            <div id="yqPanel">
+              <div class="yd-form yt-form-inline">
+                <label class="yd-label">Ссылка на проблемный ролик
+                  <input class="yd-input" id="yqUrl" type="text" spellcheck="false" placeholder="https://www.youtube.com/watch?v=…" aria-describedby="yqHint">
+                </label>
+                <div class="yd-actions">
+                  <button type="button" class="btn btn-primary" id="yqStartBtn">Открыть с QUIC</button>
+                  <button type="button" class="btn" id="yqCloseBtn">Закрыть окно</button>
+                </div>
               </div>
-              <div class="head-right">
-                <button class="btn btn-primary" id="ynScanBtn">Проверить узлы</button>
+              <div class="diag-idle-note" id="yqHint">Поиск медиа-хостов ~10–15 с, затем отдельное окно Edge без входа в аккаунт.<button type="button" class="param-help" aria-label="Пояснение: как это работает" data-popover-title="Как это работает" data-popover="Программа ищет реальные медиа-хосты ролика (rr…googlevideo.com) и открывает его в отдельном окне Edge с флагом --origin-to-force-quic-on: только в этом окне медиа принудительно идёт по QUIC. Ваш браузер, профиль и настройки не меняются. Это тестовый пробник, а не постоянный обход.">?</button></div>
+              <div class="diag-idle-note" id="yqFallback" hidden>
+                <label class="yd-label">Медиа-хост вручную (F12 → Network → rr…googlevideo.com)
+                  <input class="yd-input" id="yqHost" type="text" spellcheck="false" placeholder="rr3---sn-xxxx.googlevideo.com">
+                </label>
+                <div class="diag-idle-note">Если автопоиск не смог запустить ролик в чистом профиле (бот-чек/consent), вставьте хост из F12 и повторите — окно откроется без автопоиска.</div>
               </div>
+              <div class="diag-idle-note" id="yqStatus">Не запускалось.</div>
             </div>
-            <div class="yd-form">
-              <label class="yd-label">Ссылка на проблемный ролик или узел из F12 (rr…googlevideo.com / sn-…)
-                <input class="yd-input" id="ynTarget" type="text" spellcheck="false" placeholder="https://rr2---sn-xxxx.googlevideo.com/videoplayback?…">
-              </label>
-            </div>
-            <div class="diag-idle-note" id="ynStatus">Проверка не запускалась.</div>
-            <div id="ynResults" hidden>
-              <table class="yd-table">
-                <thead><tr><th>#</th><th>IP</th><th>TCP 443</th><th>TLS</th><th>HTTP/80</th></tr></thead>
-                <tbody id="ynTableBody"></tbody>
-              </table>
-              <div class="diag-idle-note" id="ynNote"></div>
-              <pre class="yd-hosts" id="ynHosts" hidden></pre>
-            </div>
-          </div>
 
-          <div class="panel" id="yqPanel">
-            <div class="card-head">
-              <div class="head-icon">⏩</div>
-              <div class="head-text">
-                <div class="head-title">Edge + принудительный QUIC (тест)</div>
-                <div class="head-desc">Открывает ролик в отдельном окне браузера, заставляя медиа идти по HTTP/3. Обходит случай, когда TCP-путь до узлов кэша режется. Профиль хранится в logs, окно закрывается кнопкой.</div>
-              </div>
-              <div class="head-right">
-                <button class="btn btn-primary" id="yqStartBtn">Открыть с QUIC</button>
-                <button class="btn btn-warn" id="yqCloseBtn">Закрыть окно</button>
-              </div>
-            </div>
-            <div class="yd-form">
-              <label class="yd-label">Ссылка на проблемный ролик
-                <input class="yd-input" id="yqUrl" type="text" spellcheck="false" placeholder="https://www.youtube.com/watch?v=…">
-              </label>
-            </div>
-            <div class="diag-idle-note" id="yqStatus">Не запускалось.</div>
-            <div class="diag-idle-note">Это тестовый пробник: сначала ищутся медиа-хосты (10–15 с), затем откроется отдельное окно. Без вашего профиля и входа в аккаунт.</div>
-          </div>
+            <details class="panel-details" id="youtubeDiagnostics">
+              <summary class="panel-title panel-summary">Диагностика и сбор логов</summary>
+              <div class="stack">
+                <section id="yrmPanel">
+                  <h3 class="panel-title">Куда направляет Google<button type="button" class="param-help" aria-label="Пояснение: направление Google" data-popover-title="Куда направляет Google" data-popover="Проверяйте без VPN/WARP/Amnezia — иначе адрес будет чужой (например, Cloudflare). Служебная страница Google redirector.googlevideo.com/report_mapping показывает ваш внешний IP, назначенный кластер и префикс. Если кластер начинается с rostelecom-/megafon-/comstar-/ertelecom-/transtelecom-/vimpelcom- — вас обслуживает локальный GGC оператора; если другое (например, Cloudflare/CDN/зарубежный) — локального кэша на вашем маршруте нет, и YouTube может идти через внешние плечи.">?</button></h3>
+                  <div class="diag-idle-note">Одна страница Google: локальный GGC оператора или другое плечо (CDN/Cloudflare/зарубеж).</div>
+                  <div class="yd-form yt-form-inline">
+                    <div class="yd-actions">
+                      <button type="button" class="btn" id="yrmBtn">Проверить</button>
+                    </div>
+                    <div class="diag-idle-note" id="yrmStatus">Не запускалось.</div>
+                  </div>
+                </section>
 
-          <div class="panel" id="yqbPanel">
-            <div class="card-head">
-              <div class="head-icon">🧪</div>
-              <div class="head-text">
-                <div class="head-title">QUIC-батарея (тест, сбор логов)</div>
-                <div class="head-desc">Проверяет один и тот же QUIC Initial к googlevideo дважды: без обхода и с ним. Служба на время проверки останавливается (1–2 минуты) и затем возвращается. Пишет JSON-лог для отправки разработчику.</div>
+                <section id="ydPanel">
+                  <h3 class="panel-title">Сравнить доставку<button type="button" class="param-help" aria-label="Пояснение: сравнение доставки" data-popover-title="Сравнение доставки" data-popover="Два прогона в отдельном окне без входа в аккаунт: рабочий и проблемный ролик, до 30 с и ~5 МБ на ролик. Показывает факт сбоя и его характер (старт, буфер, паузы, протокол), но не причину. Это диагностика, а не обход.">?</button></h3>
+                  <div class="diag-idle-note">Два ролика, отдельное окно. ~5 МБ на ролик.</div>
+                  <div class="yd-form">
+                    <label class="yd-label">Рабочий ролик
+                      <input class="yd-input" id="ydReferenceUrl" type="text" spellcheck="false" placeholder="https://www.youtube.com/watch?v=…">
+                    </label>
+                    <label class="yd-label">Проблемный ролик
+                      <input class="yd-input" id="ydProblemUrl" type="text" spellcheck="false" placeholder="https://www.youtube.com/watch?v=…">
+                    </label>
+                    <div class="yd-actions">
+                      <button type="button" class="btn" id="ydStartBtn">Сравнить воспроизведение</button>
+                      <button type="button" class="btn btn-warn" id="ydCancelBtn" hidden>Отменить</button>
+                    </div>
+                  </div>
+                  <div class="diag-idle-note" id="ydStatus">Проверка не запускалась.</div>
+                  <div id="ydResults" hidden>
+                    <div class="yd-compare" id="ydCompare"></div>
+                    <table class="yd-table" id="ydTable">
+                      <thead><tr><th>Ролик</th><th>Старт</th><th>Продвижение</th><th>Паузы</th><th>Буфер мин.</th><th>Кадр</th><th>Вердикт</th></tr></thead>
+                      <tbody id="ydTableBody"></tbody>
+                    </table>
+                  </div>
+                </section>
+
+                <section id="ynPanel">
+                  <h3 class="panel-title">Проверить узлы кэша<button type="button" class="param-help" aria-label="Пояснение: проверка узлов кэша" data-popover-title="Проверка узлов кэша" data-popover="Проверяет DNS, TCP 443, TLS и HTTP/80 для узлов rr1–rr8 одного пула (sn-…). Показывает, сломаны ли все узлы пула или только часть, и предлагает строки hosts. Строки hosts применяются вручную: это тестовый инструмент, а не автоматический обход.">?</button></h3>
+                  <div class="diag-idle-note">DNS/TCP/TLS/HTTP80 для узлов rr1–rr8 одного пула.</div>
+                  <div class="yd-form yt-form-inline">
+                    <label class="yd-label">Ссылка на ролик, адрес узла или имя пула (sn-…)
+                      <input class="yd-input" id="ynTarget" type="text" spellcheck="false" placeholder="https://rr2---sn-xxxx.googlevideo.com/videoplayback?…">
+                    </label>
+                    <div class="yd-actions">
+                      <button type="button" class="btn" id="ynScanBtn">Проверить узлы</button>
+                    </div>
+                  </div>
+                  <div class="diag-idle-note" id="ynStatus">Проверка не запускалась.</div>
+                  <div id="ynResults" hidden>
+                    <table class="yd-table">
+                      <thead><tr><th>#</th><th>IP</th><th>TCP 443</th><th>TLS</th><th>HTTP/80</th></tr></thead>
+                      <tbody id="ynTableBody"></tbody>
+                    </table>
+                    <div class="diag-idle-note" id="ynNote"></div>
+                    <pre class="yd-hosts" id="ynHosts" hidden></pre>
+                  </div>
+                </section>
+
+                <section id="yqbPanel">
+                  <h3 class="panel-title">QUIC-батарея (сбор логов)<button type="button" class="param-help" aria-label="Пояснение: QUIC-батарея" data-popover-title="QUIC-батарея" data-popover="Проверяет один и тот же QUIC Initial к googlevideo дважды: без обхода и с обходом (15 проб на цель). Служба на время проверки останавливается на 1–2 минуты и затем возвращается в прежнее состояние. Результат помогает отличать SNI-блок QUIC от проблем доставки; JSON-лог сохраняется в logs/ и его можно отправить разработчику.">?</button></h3>
+                  <div class="diag-idle-note" id="yqbWarning"><strong>Служба остановится на 1–2 минуты.</strong> Лог сохранится в <code>logs/</code>.</div>
+                  <div class="yd-form yt-form-inline">
+                    <label class="yd-label">Ссылка на ролик (необязательно)
+                      <input class="yd-input" id="yqbUrl" type="text" spellcheck="false" placeholder="https://www.youtube.com/watch?v=…">
+                    </label>
+                    <div class="yd-actions">
+                      <button type="button" class="btn" id="yqbStartBtn" aria-describedby="yqbWarning">Запустить проверку</button>
+                      <button type="button" class="btn btn-warn" id="yqbCancelBtn">Отмена</button>
+                    </div>
+                  </div>
+                  <div class="diag-idle-note" id="yqbStatus">Не запускалась.</div>
+                  <div id="yqbResults" hidden>
+                    <table class="yd-table">
+                      <thead><tr><th>Режим</th><th>Успешно</th><th>Проб</th></tr></thead>
+                      <tbody>
+                        <tr><td>Без обхода</td><td id="yqbNative">—</td><td id="yqbNativeTotal">—</td></tr>
+                        <tr><td>С обходом</td><td id="yqbBypass">—</td><td id="yqbBypassTotal">—</td></tr>
+                      </tbody>
+                    </table>
+                    <div class="diag-idle-note" id="yqbVerdict"></div>
+                    <pre class="yd-hosts" id="yqbLogPath" hidden></pre>
+                  </div>
+                </section>
               </div>
-              <div class="head-right">
-                <button class="btn btn-primary" id="yqbStartBtn">Запустить</button>
-                <button class="btn btn-warn" id="yqbCancelBtn">Отмена</button>
-              </div>
-            </div>
-            <div class="yd-form">
-              <label class="yd-label">Ссылка на проблемный ролик (необязательно)
-                <input class="yd-input" id="yqbUrl" type="text" spellcheck="false" placeholder="https://www.youtube.com/watch?v=…">
-              </label>
-            </div>
-            <div class="diag-idle-note" id="yqbStatus">Не запускалась.</div>
-            <div id="yqbResults" hidden>
-              <table class="yd-table">
-                <thead><tr><th>Плечо</th><th>Успешно</th><th>Проб</th></tr></thead>
-                <tbody>
-                  <tr><td>native (без обхода)</td><td id="yqbNative">—</td><td id="yqbNativeTotal">—</td></tr>
-                  <tr><td>с обходом</td><td id="yqbBypass">—</td><td id="yqbBypassTotal">—</td></tr>
-                </tbody>
-              </table>
-              <div class="diag-idle-note" id="yqbVerdict"></div>
-              <pre class="yd-hosts" id="yqbLogPath" hidden></pre>
-            </div>
-            <div class="diag-idle-note">Внимание: на время проверки обход отключается на 1–2 минуты. После завершения служба возвращается в прежнее состояние.</div>
-          </div>
+            </details>
+          </section>
 
           <div class="panel diag-tips">
             <div class="diag-tips-title">Если что-то не работает</div>

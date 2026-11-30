@@ -443,6 +443,44 @@ wssize/udplen/template/import/ipcache/send. `wssize-compensate.lua` и
   --blob name:@path. Вендорить их lua-модули можно только отдельным решением
   и с живым A/B.
 
+
+### 2.13 GGC, cache-miss и 403: внешние данные (2026-11-30)
+
+Источник: `github.com/Runnin4ik/ggc-russia` (README, обновлён 2026-11-20;
+public-аналитика ntc.party/Habr) + community-индекс Flowseal discussion #3423.
+Тезисы, которые меняют нашу трактовку:
+
+- **GGC — не anycast.** Имя `rrN---sn-….googlevideo.com` выдаёт сервер YouTube,
+  DNS лишь резолвит его в IP кэша внутри сети оператора. Проверить, куда вы
+  попали: `curl -4 -s "https://redirector.googlevideo.com/report_mapping?di=no"` →
+  `<внешний IP> => <кластер> (<префикс>)`, кластер начинается с
+  `rostelecom-`/`megafon-`/`comstar-`/`ertelecom-`/`transtelecom-`/`vimpelcom-`,
+  иначе это не локальный GGC (CDN/Cloudflare/зарубеж).
+  Региональные операторы тоже встречаются: пример из Воронежа без VPN —
+  `kvant-voz4 (5.187.87.0/24)`; с включённой Amnezia — `pnpara-aq` через
+  Cloudflare (AS13335). Поэтому report_mapping снимать **только при
+  выключенном VPN/Amnezia/WARP**.
+- **19–30 с и стоп — cache miss**, а не DPI: локальный кэш не имеет чанка,
+  cache-fill к ядру Google режется ТСПУ, плеер переключается на внешний сервер
+  и ловит шейпинг/RST. **Обход DPI это не лечит** — нужен другой маршрут/узел.
+- **403 на videoplayback** чаще: (1) несовпадение IP между youtube.com и
+  googlevideo.com (VPN/сплит-туннель), (2) слишком агрессивный desync/большое
+  окно портят заголовки. Для нас — не обещать «фикс» и проверять дефолтные
+  стратегии без VPN.
+- **6–10 с чёрный экран**: мёртвый кластер, плеер ждёт таймаут. Community-рецепт:
+  hosts `rr*---sn-… → 0.0.0.0` для конкретного мёртвого хоста, чтобы отказ был
+  мгновенным (только вручную, не автодефолт).
+- Для desync важно покрывать **и TCP 443, и UDP 443** для `*.googlevideo.com`
+  (у нас list-google покрывает оба); Kyber CH (2–3 КБ) может требовать других
+  параметров фрагментации.
+- 10.02.2026 youtube.com исключён из DNS НСДИ; полная блокировка + разгрузка
+  ТСПУ — фон, объясняющий «то работает, то нет».
+
+Практические выводы для сборки: добавили быстрый чек
+`/api/youtube-report-mapping` («Куда направляет Google»), пишем
+`report_mapping` в лог QUIC-батареи, а discovery медиа-хостов теперь имеет
+fallback через `ytInitialPlayerResponse` + ручной ввод хоста из F12.
+
 ## 3. Пресеты
 
 11 release:

@@ -18,9 +18,14 @@ const DiagnosticsPage = {
       $('ynScanBtn').addEventListener('click', () => this.youtubeNodesScan());
       $('yqStartBtn').addEventListener('click', () => this.youtubeQuicStart());
       $('yqCloseBtn').addEventListener('click', () => this.youtubeQuicClose());
+      $('yrmBtn').addEventListener('click', () => this.youtubeReportMappingCheck());
       $('yqbStartBtn').addEventListener('click', () => this.youtubeQuicBatteryStart());
       $('yqbCancelBtn').addEventListener('click', () => this.youtubeQuicBatteryCancel());
     }
+    const preset = MainPage._configLoaded && ($('strategySelect').value || MainPage._savedProfile);
+    const presetLabel = $('youtubePreset');
+    presetLabel.textContent = preset ? 'Пресет: ' + preset : '';
+    presetLabel.hidden = !preset;
     this.discordFixLoad();
     this.youtubeDeliveryLoad();
     this.youtubeQuicLoad();
@@ -114,6 +119,25 @@ const DiagnosticsPage = {
       showToast('Не удалось закрыть: ' + String(e.message || e), 'error');
     }
     this.youtubeQuicLoad();
+  },
+
+  // ── Быстрый чек: куда Google направляет IP ──────────────
+  async youtubeReportMappingCheck() {
+    const btn = $('yrmBtn');
+    btn.disabled = true;
+    $('yrmStatus').textContent = 'Проверяю…';
+    try {
+      const r = await apiGet('/youtube-report-mapping');
+      if (r.status !== 'ok') throw new Error(r.message || 'ошибка');
+      const where = r.local_gcc
+        ? 'локальный GGC оператора'
+        : 'НЕ локальный GGC (CDN/Cloudflare/зарубеж). Проверьте, не включён ли VPN/WARP/Amnezia, и повторите без него';
+      $('yrmStatus').textContent = (r.raw || '—') + ' — ' + where;
+    } catch (e) {
+      $('yrmStatus').textContent = 'Ошибка: ' + String(e.message || e);
+    } finally {
+      btn.disabled = false;
+    }
   },
 
   // ── Тест: QUIC-батарея (native vs обход, сбор логов) ─────
