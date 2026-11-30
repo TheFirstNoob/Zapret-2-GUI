@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ipaddress
 import json
 import platform
 import subprocess
@@ -40,21 +41,47 @@ def get_system_info() -> dict:
     return info
 
 
+def _dns_ip(token: str) -> str:
+    """IP из токена ipconfig (в т.ч. IPv6); DoH-URL и мусор отбрасываются."""
+    token = token.strip(" ,;()")
+    if not token or "%" in token:
+        token = token.split("%", 1)[0]
+    try:
+        ipaddress.ip_address(token)
+    except ValueError:
+        return ""
+    return token
+
+
 def get_dns_info() -> list[dict]:
     dns_servers = []
     try:
         out = _run(["ipconfig", "/all"], timeout=10)
-        lines = out.splitlines()
         current_adapter = ""
-        for line in lines:
+        in_dns = False
+        for line in out.splitlines():
             s = line.strip()
             if s.startswith("Адаптер") or s.startswith("Adapter"):
                 current_adapter = s.split(":")[0].replace("Адаптер ", "").replace("Adapter ", "").strip()
+                in_dns = False
+                continue
             if "DNS-сервер" in s or "DNS Server" in s:
-                parts = s.split(":")[-1].strip()
-                for ip in parts.split():
-                    if ip and ip != ".":
-                        dns_servers.append({"adapter": current_adapter, "dns": ip})
+                in_dns = True
+                parts = s.split(":", 1)[-1].strip()
+            elif in_dns:
+                # Продолжение списка DNS: ipconfig печатает его с большим
+                # отступом (значения под значением), следующие поля — с малым.
+                indent = len(line) - len(line.lstrip())
+                if not s or indent < 20:
+                    in_dns = False
+                    continue
+                parts = s
+            else:
+                continue
+            for token in parts.split():
+                ip = _dns_ip(token)
+                if ip:
+                    dns_servers.append({"adapter": current_adapter, "dns": ip})
     except Exception:
         pass
     return dns_servers
