@@ -1,24 +1,24 @@
 {
   "schema": 1,
-  "version": "0.12",
-  "tag": "Pre-Release-0.12",
-  "generated": "2026-11-18T19:32:08Z",
+  "version": "0.13",
+  "tag": "Pre-Release-0.13",
+  "generated": "2026-11-30T14:40:49Z",
   "artifacts": {
     "exe": {
       "file": "Zapret2GUI.zip",
-      "size": 21549617,
-      "sha256": "cc8eaf32f01e46c9dd10fc412a86021ce0e6f72addc00fec63d87cd0ff0c372e",
-      "exe_sha256": "7e198259e00fd9724a971cd5ddf87c8680f681acf47d0d84060600a9a596df40"
+      "size": 22149315,
+      "sha256": "9bcbb6590a2fb9ed94ed83270934b0128da6733db8ad80d1705838f8f7b6771f",
+      "exe_sha256": "b087c1f2c3f1c47258a85a8e835cb09f7101d2a35905f98e1a035816a11293dc"
     },
     "portable": {
       "file": "Zapret2GUI-portable.zip",
-      "size": 18637186,
-      "sha256": "bff48b95e8efcea1d4ba5776301c35efe5c726a48a3b0778d2845b1b24b7f74b"
+      "size": 18678105,
+      "sha256": "6914f8f1773f11addaeb566a915ef22f6845a098b392c173255f8d697afdd9c0"
     },
     "lite": {
       "file": "Zapret2GUI-lite.zip",
-      "size": 1798024,
-      "sha256": "ef0504d2607ac9c528afbef195708fcf2ada4d8635e47592732d0325e15ba6d1"
+      "size": 1805794,
+      "sha256": "91170b40ebe59543917982c727e11bc5e9eec5f5519b135c5e7a68e013dddf0b"
     }
   }
 }
