@@ -13,7 +13,8 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import Any, Optional
+from typing import Optional
+from urllib.parse import parse_qs, urlparse
 
 # Допустимые длительности наблюдения (сек). Короткий клип не даёт сравнения.
 MIN_WINDOW_S = 20.0
@@ -33,7 +34,7 @@ STARVATION_ADVANCE = 0.8
 STARVATION_AHEAD_S = 1.0
 STARVATION_GAP_S = 5.0
 
-_YT_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
+_YT_ID = re.compile(r"[A-Za-z0-9_-]{11}")
 
 
 def parse_video_id(url: str) -> Optional[str]:
@@ -41,12 +42,8 @@ def parse_video_id(url: str) -> Optional[str]:
     if not url:
         return None
     u = url.strip()
-    if _YT_ID.match(u):
+    if _YT_ID.fullmatch(u):
         return u
-    try:
-        from urllib.parse import parse_qs, urlparse
-    except ImportError:  # pragma: no cover
-        return None
     try:
         p = urlparse(u)
     except ValueError:
@@ -58,13 +55,14 @@ def parse_video_id(url: str) -> Optional[str]:
         host = host[4:]
     if host == "youtu.be":
         vid = p.path.strip("/").split("/")[0]
-        return vid if _YT_ID.match(vid) else None
+        return vid if _YT_ID.fullmatch(vid) else None
     if host not in ("youtube.com", "m.youtube.com", "music.youtube.com"):
         return None
     if p.path == "/watch":
         vid = (parse_qs(p.query).get("v") or [""])[0]
-        return vid if _YT_ID.match(vid) else None
-    m = re.match(r"^/(?:shorts|embed|live)/([A-Za-z0-9_-]{11})", p.path)
+        return vid if _YT_ID.fullmatch(vid) else None
+    m = re.match(r"^/(?:shorts|embed|live)/([A-Za-z0-9_-]{11})(?=/|\Z)",
+                 p.path)
     return m.group(1) if m else None
 
 
@@ -138,7 +136,8 @@ def compute_metrics(samples: list[dict], *, window_s: float,
     """Свести сэмплы наблюдателя в метрики.
 
     samples: [{t, ahead, ready, w, h, paused, ended, dropped, total}, ...]
-    byte_events: [{ts, delta}] — приращения медиа-байт (для разрывов доставки).
+    byte_events: [{dt, delta}] — dt в секундах между отсчётами и приращение
+    медиа-байт (для разрывов доставки).
     """
     m = RunMetrics(window_s=float(window_s), request_errors=dict(request_errors or {}))
     pts = [s for s in samples if isinstance(s.get("t"), (int, float))]
@@ -167,14 +166,17 @@ def compute_metrics(samples: list[dict], *, window_s: float,
     run_wall: Optional[float] = None
     for i in range(1, len(pts)):
         prev, cur = pts[i - 1], pts[i]
-        intended = not prev.get("paused") and not prev.get("ended")
+        intended = not (prev.get("paused") or prev.get("ended")
+                        or cur.get("paused") or cur.get("ended"))
         frozen = (float(cur["t"]) - float(prev["t"])) <= 0.05 and intended
         if frozen:
             if run_wall is None:
                 run_wall = wall[i - 1]
         else:
             if run_wall is not None:
-                dur = wall[i] - run_wall
+                # Фриз длится до последнего замершего отсчёта, а не до
+                # текущего (на текущем медиа уже продвинулось).
+                dur = wall[i - 1] - run_wall
                 if dur >= STALL_MIN_S:
                     stall_runs.append(dur)
                 run_wall = None
