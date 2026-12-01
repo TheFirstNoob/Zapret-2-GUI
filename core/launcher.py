@@ -763,8 +763,18 @@ def launch_winws2(root_dir: Path, exe_path: Path, args: list[str],
     tail = _read_stderr_sink(root_dir)
     if tail:
         _applog("launch", f"winws2 stderr: {tail}")
+    # Fallback не должен обходить preflight: иначе при отсутствующем EXE или
+    # пустом аргументе BAT всё равно запускается и может дать ложный успех.
+    pre_ok, pre_msg = _launch_preflight(root_dir, exe_path, args, "bat")
+    if not pre_ok:
+        _applog("launch", f"bat fallback preflight FAIL: {pre_msg}")
+        return False, None
     bat = root_dir / "_zapret_run.bat"
-    write_run_bat(root_dir, bat, exe_path, args)
+    try:
+        write_run_bat(root_dir, bat, exe_path, args)
+    except OSError as e:
+        _applog("launch", f"bat write FAIL: {e!r}")
+        return False, None
     ok = launch_winws2_bat(bat, root_dir, timeout=timeout)
     _applog("launch", f"bat fallback: {'OK' if ok else 'FAIL'} (unmanaged: PID неизвестен)")
     return ok, None
@@ -778,8 +788,10 @@ def launch_winws2_bat(
     """Запускает .bat с winws2, включив SeLoadDriverPrivilege (аварийный путь)."""
     _prepare_winws2_launch(root_dir)
     try:
+        # Строка, а не список: list2cmdline не заключает путь с '&' в
+        # кавычки, и cmd.exe режет его как разделитель команд.
         subprocess.Popen(
-            ["cmd.exe", "/c", str(bat_path)],
+            f'cmd.exe /s /c ""{bat_path}""',
             cwd=str(root_dir),
             creationflags=subprocess.CREATE_NO_WINDOW,
             close_fds=True,
