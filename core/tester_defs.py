@@ -71,8 +71,8 @@ def is_control(domain: str) -> bool:
     network_rate: например www.x.com из control-хоста x.com.
 
     Публичная (аудит #10): server.py раньше держал инлайн-копии этой логики."""
-    base = domain[4:] if domain.startswith("www.") else ""
-    return base in CONTROL_DOMAINS
+    base = domain[4:] if domain.startswith("www.") else domain
+    return domain in CONTROL_DOMAINS or base in CONTROL_DOMAINS
 
 # Тип теста по домену: "http" = curl GET (HTTP-код), "tls" = только handshake.
 HOST_TEST: dict[str, str] = {
@@ -136,20 +136,6 @@ TCP1620_TIMEOUT_FALLBACK = 14.0
 # CDN-хосты теста (опционально, через галочку). Источник списка:
 # hyperion-cs/dpi-checkers ru/tcp-16-20/suite.v2.json (Apache-2.0; см.
 # THIRD_PARTY_NOTICES.md), порядок upstream сохранён.
-CDN_HOSTS = [
-    "hyperion-cs.github.io", "www.mobil.com.se", "cdn.apple-mapkit.com",
-    "amplifon.com", "optout.aboutads.info", "cdn.eso.org",
-    "go.coveo.com", "justice.gov", "img.wzstats.gg", "esm.sh",
-    "antoniotartaglia.it", "status.moow.info", "ui-arts.com",
-    "app.thecuriositylibrary.com", "admin.survey54.com", "ssl.p.jwpcdn.com",
-    "www.jetblue.com", "buyvm.net", "dmvideo.download",
-    "gcore.com", "api.usercentrics.eu", "widgets.reputation.com",
-    "king.hr", "mail.server.apaone.com", "nioges.com",
-    "5fd8bdae.nip.io", "net4u.de", "elecane.com",
-    "store.takeda.com", "sh00065.hostgator.com", "ged.com.sg",
-    "www.adwin.fr", "www.emca.be", "www.velivole.fr",
-    "askit-app.de", "us.rudder.qntmnet.com",
-]
 CDN_PROVIDERS: dict[str, str] = {
     "hyperion-cs.github.io": "Self",
     "www.mobil.com.se": "Akamai",
@@ -188,6 +174,8 @@ CDN_PROVIDERS: dict[str, str] = {
     "askit-app.de": "Vultr",
     "us.rudder.qntmnet.com": "Vultr",
 }
+# Порядок прогона = порядок ключей справочника (Python 3.7+).
+CDN_HOSTS = list(CDN_PROVIDERS)
 
 WINDIVERT_CLEANUP_DELAY = 0.5
 
