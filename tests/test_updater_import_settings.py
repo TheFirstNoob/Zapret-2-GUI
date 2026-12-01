@@ -40,3 +40,40 @@ def test_backup_survives_pre_1980_mtime(tmp_path):
     os.utime(f, (0, 0))
     # Не должно быть ValueError: ZIP does not support timestamps before 1980
     updater._backup_user_files(tmp_path, "0.11")
+
+
+def test_import_skips_release_preset_with_other_case(tmp_path):
+    (tmp_path / "presets").mkdir()
+    default = tmp_path / "presets" / "default.txt"
+    default.write_text("original", encoding="utf-8")
+    data = _zip({"presets/Default.txt": b"evil"})
+    imported, skipped = updater.import_settings_zip(data, tmp_path)
+    assert (imported, skipped) == (0, 1)
+    assert default.read_text(encoding="utf-8") == "original"
+
+
+def test_import_closes_fd_when_zip_open_fails(tmp_path, monkeypatch):
+    class FakeInfo:
+        filename = "zapret2_config.json"
+        file_size = 1
+
+        def is_dir(self):
+            return False
+
+    class FakeZip:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def infolist(self):
+            return [FakeInfo()]
+
+        def open(self, info):
+            raise RuntimeError("password required")
+
+    monkeypatch.setattr(updater.zipfile, "ZipFile", lambda *a, **k: FakeZip())
+    imported, skipped = updater.import_settings_zip(b"fake", tmp_path)
+    assert (imported, skipped) == (0, 1)
+    assert not list(tmp_path.glob(".zapret2_config.json.import.*"))

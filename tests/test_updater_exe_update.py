@@ -1,0 +1,37 @@
+"""prepare_exe_update: ASCII bat even when MEI temp path is non-ASCII."""
+import hashlib
+import zipfile
+from pathlib import Path
+
+from core import updater
+
+
+def _zip_with_exe(tmp_path: Path, data: bytes) -> Path:
+    z = tmp_path / "update.zip"
+    with zipfile.ZipFile(z, "w") as zf:
+        zf.writestr("Zapret2GUI.exe", data)
+    return z
+
+
+def test_non_ascii_mei_path_does_not_break_bat(tmp_path):
+    data = b"exe-bytes"
+    z = _zip_with_exe(tmp_path, data)
+    mei = str(tmp_path / "Иван" / "_MEI123456")
+    bat = updater.prepare_exe_update(
+        z, tmp_path, exe_sha256=hashlib.sha256(data).hexdigest(),
+        mei_dir=mei)
+    assert bat.exists()
+    text = bat.read_text(encoding="ascii")
+    assert "rmdir" not in text  # путь не в %TEMP% - очистку пропускаем
+    assert (tmp_path / "Zapret2GUI.exe.new").exists()
+
+
+def test_ascii_mei_path_still_cleaned(tmp_path):
+    data = b"exe-bytes"
+    z = _zip_with_exe(tmp_path, data)
+    mei = str(tmp_path / "_MEI123456")
+    bat = updater.prepare_exe_update(
+        z, tmp_path, exe_sha256=hashlib.sha256(data).hexdigest(),
+        mei_dir=mei)
+    text = bat.read_text(encoding="ascii")
+    assert "rmdir" in text

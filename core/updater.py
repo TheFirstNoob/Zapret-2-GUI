@@ -692,8 +692,8 @@ def import_settings_zip(zip_data: bytes, root_dir: Path) -> tuple[int, int]:
                     and Path(rel_posix).name.endswith("-user.txt"))
                 or (Path(rel_posix).parts[:1] == ("presets",)
                     and Path(rel_posix).name.endswith(".txt")
-                    and Path(rel_posix).stem not in RELEASE_PRESETS
-                    and Path(rel_posix).stem != "custom")
+                    and Path(rel_posix).stem.lower() not in RELEASE_PRESETS
+                    and Path(rel_posix).stem.lower() not in USER_PRESET_IGNORE)
             )
             if not is_user:
                 skipped += 1
@@ -706,7 +706,9 @@ def import_settings_zip(zip_data: bytes, root_dir: Path) -> tuple[int, int]:
                 fd, tmp_name = tempfile.mkstemp(
                     prefix=f".{target.name}.import.", dir=str(target.parent))
                 try:
-                    with zf.open(info) as src, os.fdopen(fd, "wb") as out:
+                    # os.fdopen первым: если zf.open упадёт (пароль/битый
+                    # entry), fd всё равно закроется контекстом out.
+                    with os.fdopen(fd, "wb") as out, zf.open(info) as src:
                         shutil.copyfileobj(src, out)
                     os.replace(tmp_name, target)
                 except Exception:
@@ -991,21 +993,37 @@ def apply_portable(zip_path: Path, root_dir: Path,
                     if post:
                         raise RuntimeError("; ".join(post))
                 except Exception as e:  # noqa: BLE001
+                    rollback_errors: list[str] = []
                     for rel in reversed(replaced):
                         bak = rollback_dir / rel
                         if bak.exists():
                             try:
                                 shutil.copyfile(bak, root_dir / rel)
-                            except OSError:
-                                pass
+                            except OSError as re:
+                                rollback_errors.append(f"{rel}: {re}")
                         else:
                             # Файла не было до обновления - убираем недописанный.
                             try:
                                 (root_dir / rel).unlink(missing_ok=True)
-                            except OSError:
-                                pass
-                    raise RuntimeError(
-                        f"обновление не применено (откат выполнен): {e}") from e
+                            except OSError as re:
+                                rollback_errors.append(f"{rel}: {re}")
+                    msg = f"обновление не применено (откат выполнен): {e}"
+                    if rollback_errors:
+                        # Не удалять резервные копии вместе с _extract:
+                        # переносим их в уникальный каталог для ручного разбора.
+                        keep = (root_dir / "updates" /
+                                f"_rollback_{int(time.time())}_{os.getpid()}")
+                        try:
+                            if rollback_dir.exists():
+                                keep.parent.mkdir(parents=True, exist_ok=True)
+                                shutil.move(str(rollback_dir), str(keep))
+                                msg += f"; резервные копии: {keep}"
+                        except OSError as move_err:
+                            msg += (f"; резервные копии НЕ сохранены: "
+                                    f"{move_err}")
+                        msg += ("; откат неполный: "
+                                + "; ".join(rollback_errors[:3]))
+                    raise RuntimeError(msg) from e
                 staged_runtime = staged_dir
                 staged_cleanup = None
                 success = True
@@ -1101,9 +1119,22 @@ def prepare_exe_update(zip_path: Path, root_dir: Path,
     ]
     if mei_dir:
         # Только каталог, который сам PyInstaller создал для этого процесса.
-        safe_mei = (mei_dir.replace("%", "%%").replace('"', "")
-                   .replace("&", "^&").replace("|", "^|"))
-        lines += [f'rmdir /s /q "{safe_mei}" >nul 2>&1']
+        # Батник пишется ASCII: абсолютный MEI-путь с кириллицей в %TEMP%
+        # иначе валит запись UnicodeEncodeError. В стандартном onefile
+        # MEI лежит прямо в %TEMP%, поэтому подставляем %TEMP% (ASCII) и
+        # только имя каталога; иначе очистку пропускаем.
+        mei_path = Path(mei_dir)
+        if mei_dir.isascii():
+            safe_mei = (mei_dir.replace("%", "%%").replace('"', "")
+                       .replace("&", "^&").replace("|", "^|"))
+            lines += [f'rmdir /s /q "{safe_mei}" >nul 2>&1']
+        elif (mei_path.name.isascii()
+              and os.path.normcase(str(mei_path.parent.resolve()))
+              == os.path.normcase(str(Path(tempfile.gettempdir()).resolve()))):
+            lines += [f'rmdir /s /q "%TEMP%\\{mei_path.name}" >nul 2>&1']
+        else:
+            _upd_log(f"update: MEI-путь {mei_dir!r} не ASCII и не в %TEMP% - "
+                     "очистка после self-update пропущена")
     lines += [
         f'>>"%~dp0logs\\update_self.log" echo %DATE% %TIME% replaced, starting',
         f'start "" "%~dp0{exe_name}"',
@@ -1116,8 +1147,17 @@ def prepare_exe_update(zip_path: Path, root_dir: Path,
     bat_path = root_dir / "_update_self.bat"
     # newline="": иначе текстовый режим допишет \r к нашим \r\n и батник
     # получится с \r\r\n (нарушение правила .bat в AGENTS.md).
-    with open(bat_path, "w", encoding="ascii", newline="") as f:
-        f.write("\r\n".join(lines) + "\r\n")
+    try:
+        with open(bat_path, "w", encoding="ascii", newline="") as f:
+            f.write("\r\n".join(lines) + "\r\n")
+    except (OSError, UnicodeError):
+        # .new уже проверен по sha256, но без батника он бесполезен и
+        # оставлять его в установке как мусор нельзя.
+        try:
+            new_exe.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
     return bat_path
 
 
