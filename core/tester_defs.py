@@ -56,6 +56,8 @@ H3_LIB_TIMEOUT: tuple[float, float] = (2.0, 4.0)
 # (telegram/x/fb/inst/linkedin/whatsapp/fcm/apple - глубокий IP-блок, не лечится
 # движком, только шум и +50с к прогону); оставлены живые канарейки и РФ-домены
 # (vk/ya/gosuslugi - «сеть жива»).
+# vk.com теперь редиректит на vk.ru (один сервис): для control-канарейки
+# достаточно vk.ru, vk.com/www.vk.com сюда не дублируем.
 CONTROL_HOSTS = [
     "www.google.com", "www.gstatic.com",
     "www.cloudflare.com", "cdnjs.cloudflare.com",
