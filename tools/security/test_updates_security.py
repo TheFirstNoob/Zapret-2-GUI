@@ -238,11 +238,13 @@ def _portable_zip(path: Path, file_data=b"print(1)", tamper=False,
         names["update_manifest.json"] = json.dumps(
             {"version": "9.9", "files": {"core/x.py": _sha256(b"print(1)")}}
         ).encode()
+    if tamper:
+        # Меняем данные ДО записи: manifest выше остаётся с исходным sha256,
+        # а zipfile не получает дубликат имени (и warning).
+        names["core/x.py"] = b"evil()"
     with zipfile.ZipFile(path, "w") as zf:
         for rel, data in names.items():
             zf.writestr("app/" + rel, data)
-        if tamper:
-            zf.writestr("app/core/x.py", b"evil()")
         if traversal:
             zf.writestr("app/../evil.txt", b"evil")
     return path

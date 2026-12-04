@@ -57,10 +57,12 @@ def test_snapshot_cache_ttl(monkeypatch) -> None:
 def test_cache_not_poisoned_by_failed_snapshot(monkeypatch) -> None:
     _reset_cache(monkeypatch)
     monkeypatch.setattr(proc, "_read_toolhelp_snapshot", lambda: [(5, "a.exe")])
-    assert proc.image_pids("a.exe") == [5]
-    # кэш жив; теперь API "сломалось" - force-чтение не должно портить кэш?
-    # (не портит только неудачный snapshot, здесь проверяем TTL-поведение)
-    assert proc.image_pids("a.exe") == [5]
+    assert proc.snapshot_processes() == [(5, "a.exe")]
+    # API сломалось: force-чтение возвращает None, но последний удачный
+    # снимок в кэше не затирается и доступен следующим вызовам.
+    monkeypatch.setattr(proc, "_read_toolhelp_snapshot", lambda: None)
+    assert proc.snapshot_processes(force=True) is None
+    assert proc.snapshot_processes() == [(5, "a.exe")]
 
 
 def test_wait_pids_exit_confirmed_gone(monkeypatch) -> None:

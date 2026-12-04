@@ -38,8 +38,9 @@ def test_backup_survives_pre_1980_mtime(tmp_path):
     f = tmp_path / "zapret2_config.json"
     f.write_text("{}", encoding="utf-8")
     os.utime(f, (0, 0))
-    # Не должно быть ValueError: ZIP does not support timestamps before 1980
-    updater._backup_user_files(tmp_path, "0.11")
+    # Не должно быть ValueError: ZIP does not support timestamps before 1980;
+    # бэкап пропускается, апдейт не блокируется.
+    assert updater._backup_user_files(tmp_path, "0.11") is None
 
 
 def test_import_skips_release_preset_with_other_case(tmp_path):

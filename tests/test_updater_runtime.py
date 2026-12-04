@@ -95,16 +95,18 @@ def build_portable_zip(root: Path, *, version: str = "Pre-Release 0.12",
                       if rel.startswith("python/")},
         }
     zp = root / "update_portable.zip"
+    written = dict(files)
+    if corrupt_runtime:
+        # manifest остаётся с исходным sha256, а в архиве — испорченные
+        # байты; без дубликата имени (zipfile иначе пишет warning).
+        written[corrupt_runtime] = b"tampered"
     with zipfile.ZipFile(zp, "w") as zf:
-        for rel, data in files.items():
+        for rel, data in written.items():
             zf.writestr(rel, data)
         for rel, data in (raw_entries or {}).items():
             zf.writestr(rel, data)
         zf.writestr("app/update_manifest.json",
                     json.dumps(manifest, indent=2).encode())
-    if corrupt_runtime:
-        with zipfile.ZipFile(zp, "a") as zf:
-            zf.writestr(corrupt_runtime, b"tampered")
     return zp
 
 
