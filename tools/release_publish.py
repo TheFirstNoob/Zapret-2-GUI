@@ -54,6 +54,11 @@ def _sha256(path) -> str:
     return h.hexdigest()
 
 
+def sha_asset_name(pretty: str) -> str:
+    """Имя .sha256 рядом с pretty-архивом, без второго .zip в имени."""
+    return f"{Path(pretty).stem}.sha256"
+
+
 def _norm_version(text: str) -> str:
     m = re.search(r"(\d+\.\d+(?:\.\d+)?)", text or "")
     return m.group(1) if m else ""
@@ -230,8 +235,9 @@ def main() -> int:
         sha = (REPO / "Windows build" / f"{canon}.sha256").read_text(
             encoding="ascii").strip()
         (stage / pretty).write_bytes(src.read_bytes())
-        (stage / f"{pretty}.sha256").write_text(sha + "\n", encoding="ascii")
-        files += [stage / pretty, stage / f"{pretty}.sha256"]
+        sha_name = sha_asset_name(pretty)
+        (stage / sha_name).write_text(sha + "\n", encoding="ascii")
+        files += [stage / pretty, stage / sha_name]
         sha_lines.append(f"{pretty:36s} {sha}")
     for n in ("release.json", "release.json.sig"):
         if not (REPO / n).exists():

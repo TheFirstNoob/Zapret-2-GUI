@@ -109,7 +109,8 @@
 0.10 остаётся исключением, повторять не нужно.
 
 Правило с 0.11:
-- На GitHub Release загружаем ТОЛЬКО pretty-имена + их `.sha256`:
+- На GitHub Release загружаем ТОЛЬКО pretty-имена + их `.sha256`
+  (sha-файл без повторного `.zip`: `Zapret2GUI-portable-Recommended.sha256`):
   `Zapret2GUI-Full-PyInstaller.zip`, `Zapret2GUI-portable-Recommended.zip`,
   `Zapret2GUI-lite-CMD.zip`, + release.json + release.json.sig. Итого 8 ассетов.
 - Канонические имена остаются ТОЛЬКО в git (`Windows build/Zapret2GUI*.zip`):
