@@ -643,8 +643,9 @@ const TesterPage = {
     if (rec.same_as_naked) {
       actions += '<span class="meta">результат как без защиты - обход не применяется</span>';
     }
+    const ytNote = rec.youtube_in_rate === false ? ' · без YouTube' : '';
     const badgeExtra = rec.best_network_rate != null && rec.verdict !== 'no_data'
-      ? ' · ' + rec.best_network_rate.toFixed(0) + '% успеха' : '';
+      ? ' · ' + rec.best_network_rate.toFixed(0) + '% успеха' + ytNote : '';
     return `<div class="verdict-hero">
       <div class="verdict-top">
         <div>

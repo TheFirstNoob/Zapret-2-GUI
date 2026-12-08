@@ -154,6 +154,9 @@ def build_recommendation(all_results, naked, sanity: dict) -> dict:
         "message": message,
         "best_profile": best.profile_name,
         "best_network_rate": net_rate,
+        # network_rate намеренно не содержит YouTube/QUIC-хостов; UI обязан
+        # сказать это рядом с процентом, иначе «100%» читается как «видео работает».
+        "youtube_in_rate": False,
         "best_ok": best.net_ok_count,
         "best_total": best.net_total,
         "same_as_naked": same_as_naked,
