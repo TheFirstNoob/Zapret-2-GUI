@@ -398,7 +398,8 @@ def _cdn_scan_branch(state, tester, data: dict) -> None:
         progress, result_cb=result_cb,
         ipset_mode=bool(cfg.ipset_catchall),
         ab_ipset=True,
-        profile_name=cfg.last_profile or DEFAULT_PROFILE))
+        profile_name=cfg.last_profile or DEFAULT_PROFILE,
+        youtube_ws_segment=bool(getattr(cfg, "youtube_ws_segment", False))))
     note = ""
     # Скан сам перезапускает защиту (A/B-прогон, naked,
     # верификация) - восстанавливаем всегда, через службу, если

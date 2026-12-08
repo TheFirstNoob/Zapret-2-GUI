@@ -378,7 +378,8 @@ class Zapret2Tester:
 
     def scan_cdn_recommendations(self, progress_cb, result_cb=None, naked_check: bool = True,
                                  ipset_mode: bool = False, ab_ipset: bool = True,
-                                 profile_name: str = "default") -> CdnScanResult:
+                                 profile_name: str = "default",
+                                 youtube_ws_segment: bool = False) -> CdnScanResult:
         """CDN-стабилизация: вердикты по CDN-хостам для полу-автономного ведения списков.
 
         Три фазы: (1) CDN-батарея (Alive + TCP16-20) под защитой; (2) для
@@ -429,8 +430,10 @@ class Zapret2Tester:
                 mode2 = "IP-обход ВКЛ" if not ipset_mode else "IP-обход ВЫКЛ"
                 progress_cb(30, f"A/B-прогон: {mode2}...")
                 self._ensure_winws2_dead()
-                if self._run_profile(profile_name, ipset_catchall=not ipset_mode,
-                                     youtube_ws_segment=youtube_ws_segment)                         and self._any_winws2_running():
+                if (self._run_profile(
+                        profile_name, ipset_catchall=not ipset_mode,
+                        youtube_ws_segment=youtube_ws_segment)
+                        and self._any_winws2_running()):
                     result.ab_done = True
                     battery2 = self._run_domain_tests(CDN_HOSTS, concurrency=15,
                                                       http_only=True, result_cb=result_cb)
