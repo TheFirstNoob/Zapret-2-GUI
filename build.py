@@ -9,9 +9,8 @@ ROOT = Path(__file__).resolve().parent
 DIST = ROOT / "dist"
 NAME = "Zapret2GUI"
 
-# Экспериментальные пресеты и генерируемый custom не попадают в дистрибутив
-RELEASE_PRESETS = lambda name: not name.startswith(
-    ("exp-", "cand-", "test-", "custom"))
+# Единый набор релизных пресетов (не дублируем фильтр в трёх местах).
+from core.updater import RELEASE_PRESETS  # noqa: E402
 
 # presets попадают в onefile отфильтрованными через build/presets_release.
 REL_PRESETS = ROOT / "build" / "presets_release"
@@ -19,7 +18,7 @@ if REL_PRESETS.exists():
     shutil.rmtree(REL_PRESETS)
 REL_PRESETS.mkdir(parents=True)
 for pf in sorted((ROOT / "presets").glob("*.txt")):
-    if RELEASE_PRESETS(pf.stem):
+    if pf.stem in RELEASE_PRESETS:
         shutil.copy2(pf, REL_PRESETS / pf.name)
 
 # datas/excludes живут в Zapret2GUI.spec (там же фильтр корневых дубликатов)

@@ -17,6 +17,7 @@ import sys
 import zipfile
 
 from core.launcher import build_args_from_preset, _conf_quote_token
+from core.updater import RELEASE_PRESETS
 from core.utils import short_path
 
 ROOT = pathlib.Path(__file__).resolve().parent
@@ -24,8 +25,7 @@ LITE = ROOT / "lite"
 
 COPY_DIRS = ("bin", "lua", "blobs", "lists", "presets", "windivert")
 
-# Экспериментальные пресеты не попадают в дистрибутив (остаются в git).
-RELEASE_PRESETS = lambda name: not name.startswith(("exp-", "cand-", "test-"))
+# Единый набор релизных пресетов (не дублируем фильтр в трёх местах).
 
 Z1_CHECK_BLOCK = (
     'tasklist /FI "IMAGENAME eq winws.exe" /NH 2>nul | findstr /I "winws.exe" >nul\r\n'
@@ -376,7 +376,7 @@ def main() -> None:
             shutil.copytree(src, LITE / d)
     # экспериментальные пресеты и генерируемый custom не попадают в дистрибутив
     for p in list((LITE / "presets").glob("*.txt")):
-        if not RELEASE_PRESETS(p.stem) or p.stem == "custom":
+        if p.stem not in RELEASE_PRESETS:
             p.unlink()
     # юзер-файлы: в дистрибутив — пустые шаблоны (реальные не утекают)
     for name in ("list-include-user", "list-exclude-user",
@@ -405,7 +405,7 @@ def main() -> None:
     # по одному start-<preset>.bat на стратегию (conf-файлы с относительными
     # путями; bat дописывает cwd=%~dp0)
     for pf in sorted((LITE / "presets").glob("*.txt")):
-        if not RELEASE_PRESETS(pf.stem):
+        if pf.stem not in RELEASE_PRESETS:
             continue
         args = build_args_from_preset(LITE, LITE / "lua", LITE / "blobs", pf)
         conf_args = _conf_portable_args(args, str(LITE), short_path(LITE))
@@ -506,7 +506,7 @@ def main() -> None:
     checked = 0
     failed = []
     for pf in sorted((LITE / "presets").glob("*.txt")):
-        if not RELEASE_PRESETS(pf.stem) or pf.stem == "custom":
+        if pf.stem not in RELEASE_PRESETS:
             continue
         args = build_args_from_preset(LITE, LITE / "lua", LITE / "blobs", pf)
         ok, err = validate_args(lite_exe, args, cwd=LITE)
