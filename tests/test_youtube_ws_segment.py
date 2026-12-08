@@ -169,3 +169,15 @@ def test_on_captures_inbound_tcp_for_wssize(preset):
     value = (on[idx + 1] if on[idx] == "--wf-tcp-in"
              else on[idx].split("=", 1)[1])
     assert "443" in value.split(","), (preset, value)
+
+def test_on_merges_existing_inbound_ports(tmp_path):
+    preset = tmp_path / "custom.txt"
+    preset.write_text(
+        "--wf-tcp-out\n443\n--wf-tcp-in\n80\n"
+        "--lua-init\n@lua/zapret-lib.lua\n\n"
+        "--name=stock\n--filter-tcp=443\n--lua-desync=pass\n",
+        encoding="utf-8")
+    on, _ = args_golden._build({"preset": preset, "youtube_ws_segment": True})
+    idx = on.index("--wf-tcp-in")
+    assert on[idx + 1] == "80,443"
+    assert on.count("--wf-tcp-in") == 1
