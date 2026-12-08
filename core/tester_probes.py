@@ -126,6 +126,15 @@ _RESOLVE_INFLIGHT_TTL = 60.0
 _RESOLVE_MAX_INFLIGHT = 16
 
 
+def _expire_inflight(key: str, event: threading.Event) -> None:
+    """Снять зависший in-flight через TTL; иначе домен навсегда получает []."""
+    with _RESOLVE_LOCK:
+        if _RESOLVE_EVENTS.get(key) is event:
+            _RESOLVE_INFLIGHT.pop(key, None)
+            _RESOLVE_EVENTS.pop(key, None)
+    event.set()
+
+
 def _fresh_cached(key: str, now: float) -> list[str] | None:
     cached = _RESOLVE_CACHE.get(key)
     if not cached:
@@ -185,6 +194,10 @@ def resolve_ips(domain: str, timeout: float = 2.0) -> list[str]:
 
     def _worker() -> None:
         event = None
+        timer = threading.Timer(_RESOLVE_INFLIGHT_TTL, _expire_inflight,
+                                args=(key, waiter))
+        timer.daemon = True
+        timer.start()
         try:
             box["ips"] = sorted({addr[4][0] for addr in
                                  socket.getaddrinfo(key, None,
@@ -194,6 +207,7 @@ def resolve_ips(domain: str, timeout: float = 2.0) -> list[str]:
         except Exception:  # noqa: BLE001 - резолв не должен течь inflight
             box["ips"] = []
         finally:
+            timer.cancel()
             ips = list(box.get("ips") or [])
             with _RESOLVE_LOCK:
                 _RESOLVE_CACHE[key] = (time.monotonic(), ips)
@@ -204,7 +218,16 @@ def resolve_ips(domain: str, timeout: float = 2.0) -> list[str]:
                 event.set()
 
     th = threading.Thread(target=_worker, daemon=True)
-    th.start()
+    try:
+        th.start()
+    except Exception:  # noqa: BLE001 - не оставляем вечный inflight
+        with _RESOLVE_LOCK:
+            _RESOLVE_INFLIGHT.pop(key, None)
+            event = _RESOLVE_EVENTS.pop(key, None)
+            _RESOLVE_LOCK.notify_all()
+        if event is not None:
+            event.set()
+        return []
     th.join(timeout)
     return list(box.get("ips", []))
 
