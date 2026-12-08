@@ -193,11 +193,14 @@ try {
         exit 0
     }
 
-    # write fixes
+    # write fixes (user lists only; bundled list-exclude.txt is replaced by updates)
+    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
     foreach ($h in $fixExc) {
-        $f = Join-Path $root "lists\list-exclude.txt"
+        $f = Join-Path $root "lists\list-exclude-user.txt"
         $exists = (Test-Path $f) -and ((Get-Content $f -Raw) -match [regex]::Escape($h))
-        if (-not $exists) { Add-Content -Path $f -Value $h -Encoding UTF8 }
+        if (-not $exists) {
+            [System.IO.File]::AppendAllText($f, $h + [Environment]::NewLine, $utf8NoBom)
+        }
     }
     foreach ($h in $fixInc) {
         $ips = Resolve-Ips $h
@@ -205,7 +208,9 @@ try {
         $f = Join-Path $root "lists\ipset-include-user.txt"
         $existing = if (Test-Path $f) { (Get-Content $f -Raw) } else { "" }
         foreach ($ip in $ips) {
-            if ($existing -notmatch [regex]::Escape($ip)) { Add-Content -Path $f -Value $ip -Encoding UTF8 }
+            if ($existing -notmatch [regex]::Escape($ip)) {
+                [System.IO.File]::AppendAllText($f, $ip + [Environment]::NewLine, $utf8NoBom)
+            }
         }
     }
 
