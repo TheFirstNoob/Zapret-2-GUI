@@ -335,6 +335,15 @@ def update_start(ctx: AppContext) -> dict:
         busy = begin_operation("update")
         if busy:
             return {"status": "error", "message": busy}
+        # Из исходников приложение запущено не из portable/app; применять
+        # portable-архив в рабочее дерево репозитория нельзя.
+        if not getattr(sys, "frozen", False):
+            runtime = _runtime_info()
+            if not runtime.get("portable"):
+                end_operation("update")
+                return {"status": "error", "message":
+                        "Обновление из исходников отключено: запускайте "
+                        "portable-сборку или обновите репозиторий через git"}
         info = (STATE.update_check_cache or {}).copy()
         if not info.get("available"):
             end_operation("update")
