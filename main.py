@@ -449,6 +449,16 @@ def _acquire_single_instance() -> bool:
 _SINGLE_INSTANCE_MUTEX = None
 
 _WEBVIEW2_CLIENT = "{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+_WEBVIEW2_MIN_MAJOR = 105  # JS: AbortSignal.timeout/Chrome 103, CSS :has/105
+
+
+def _webview2_version_supported(version: str) -> bool:
+    """True для Evergreen >= 105; пустая/битая версия - не поддерживается."""
+    try:
+        major = int(str(version).split(".", 1)[0])
+    except (TypeError, ValueError):
+        return False
+    return major >= _WEBVIEW2_MIN_MAJOR
 
 
 def _webview2_runtime_version() -> str:
@@ -525,7 +535,8 @@ def _browser_mode_requested() -> bool:
 def _show_webview2_missing() -> None:
     ctypes.windll.user32.MessageBoxW(
         0,
-        "WebView2 Runtime не найден, а современный Edge/Chrome не обнаружен.\n\n"
+        "WebView2 Runtime не найден или устарел (нужен >=105), "
+        "а современный Edge/Chrome не обнаружен.\n\n"
         "Установите Evergreen WebView2 Runtime:\n"
         "https://go.microsoft.com/fwlink/p/?LinkId=2124703\n\n"
         "Либо установите Edge/Chrome и запустите программу с параметром "
@@ -587,7 +598,8 @@ def main_gui() -> None:
     if use_browser and not browser_available:
         _show_webview2_missing()
         return
-    if not use_browser and not _webview2_runtime_version():
+    if not use_browser and not _webview2_version_supported(
+            _webview2_runtime_version()):
         if browser_available:
             use_browser = True
             _applog("webview", "WebView2 Runtime не найден - browser fallback")
