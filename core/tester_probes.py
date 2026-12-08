@@ -116,13 +116,24 @@ def cleanup_stale_probe_files(root_dir: Path, max_age: float = 1800.0) -> list[s
     return removed
 
 
-_RESOLVE_LOCK = threading.Lock()
+_RESOLVE_LOCK = threading.Condition()
 _RESOLVE_CACHE: dict[str, tuple[float, list[str]]] = {}
 _RESOLVE_INFLIGHT: dict[str, float] = {}
+_RESOLVE_EVENTS: dict[str, threading.Event] = {}
 _RESOLVE_OK_TTL = 300.0
 _RESOLVE_FAIL_TTL = 30.0
 _RESOLVE_INFLIGHT_TTL = 60.0
 _RESOLVE_MAX_INFLIGHT = 16
+
+
+def _fresh_cached(key: str, now: float) -> list[str] | None:
+    cached = _RESOLVE_CACHE.get(key)
+    if not cached:
+        return None
+    ttl = _RESOLVE_OK_TTL if cached[1] else _RESOLVE_FAIL_TTL
+    if now - cached[0] < ttl:
+        return list(cached[1])
+    return None
 
 
 def resolve_ips(domain: str, timeout: float = 2.0) -> list[str]:
@@ -131,42 +142,70 @@ def resolve_ips(domain: str, timeout: float = 2.0) -> list[str]:
     timeout реально ограничивает ожидание: socket.getaddrinfo блокирующий,
     поэтому резолв идёт в демон-потоке. Кэш и in-flight guard не дают серии
     одинаковых/зависших запросов плодить безлимитные daemon-потоки.
+    Ожидающий in-flight вызов теперь ждёт результат, а не возвращает пустой
+    список: пустой IPSet мог молча отключить проверку/защиту.
     """
     key = (domain or "").strip().lower().rstrip(".")
     if not key:
         return []
-    now = time.monotonic()
+    timeout = max(0.1, float(timeout))
+    deadline = time.monotonic() + timeout
+    owner = False
+    waiter: threading.Event | None = None
     with _RESOLVE_LOCK:
-        cached = _RESOLVE_CACHE.get(key)
-        if cached:
-            ttl = _RESOLVE_OK_TTL if cached[1] else _RESOLVE_FAIL_TTL
-            if now - cached[0] < ttl:
-                return list(cached[1])
-        started = _RESOLVE_INFLIGHT.get(key)
-        if started is not None and now - started < _RESOLVE_INFLIGHT_TTL:
-            return []
-        if len(_RESOLVE_INFLIGHT) >= _RESOLVE_MAX_INFLIGHT:
-            return []
-        _RESOLVE_INFLIGHT[key] = now
+        cached = _fresh_cached(key, time.monotonic())
+        if cached is not None:
+            return cached
+        waiter = _RESOLVE_EVENTS.get(key)
+        if waiter is None:
+            while len(_RESOLVE_INFLIGHT) >= _RESOLVE_MAX_INFLIGHT:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    return []
+                _RESOLVE_LOCK.wait(remaining)
+                cached = _fresh_cached(key, time.monotonic())
+                if cached is not None:
+                    return cached
+                waiter = _RESOLVE_EVENTS.get(key)
+                if waiter is not None:
+                    break
+            if waiter is None:
+                _RESOLVE_INFLIGHT[key] = time.monotonic()
+                waiter = threading.Event()
+                _RESOLVE_EVENTS[key] = waiter
+                owner = True
+    if not owner:
+        remaining = deadline - time.monotonic()
+        if remaining > 0:
+            waiter.wait(remaining)
+        with _RESOLVE_LOCK:
+            cached = _fresh_cached(key, time.monotonic())
+            return cached if cached is not None else []
     box: dict = {}
 
     def _worker() -> None:
+        event = None
         try:
             box["ips"] = sorted({addr[4][0] for addr in
                                  socket.getaddrinfo(key, None,
                                                     socket.AF_INET,
                                                     socket.SOCK_STREAM)
                                  if addr[4]})
-        except OSError:
+        except Exception:  # noqa: BLE001 - резолв не должен течь inflight
             box["ips"] = []
-        ips = list(box.get("ips") or [])
-        with _RESOLVE_LOCK:
-            _RESOLVE_CACHE[key] = (time.monotonic(), ips)
-            _RESOLVE_INFLIGHT.pop(key, None)
+        finally:
+            ips = list(box.get("ips") or [])
+            with _RESOLVE_LOCK:
+                _RESOLVE_CACHE[key] = (time.monotonic(), ips)
+                _RESOLVE_INFLIGHT.pop(key, None)
+                event = _RESOLVE_EVENTS.pop(key, None)
+                _RESOLVE_LOCK.notify_all()
+            if event is not None:
+                event.set()
 
     th = threading.Thread(target=_worker, daemon=True)
     th.start()
-    th.join(max(0.1, float(timeout)))
+    th.join(timeout)
     return list(box.get("ips", []))
 
 
