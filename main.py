@@ -453,7 +453,9 @@ _WEBVIEW2_MIN_MAJOR = 105  # JS: AbortSignal.timeout/Chrome 103, CSS :has/105
 
 
 def _webview2_version_supported(version: str) -> bool:
-    """True для Evergreen >= 105; пустая/битая версия - не поддерживается."""
+    """True для Evergreen >= 105; env/dir - Fixed Runtime (версию не знаем)."""
+    if str(version) in ("env", "dir"):
+        return True
     try:
         major = int(str(version).split(".", 1)[0])
     except (TypeError, ValueError):
