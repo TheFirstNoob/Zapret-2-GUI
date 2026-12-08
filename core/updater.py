@@ -1104,7 +1104,9 @@ def prepare_exe_update(zip_path: Path, root_dir: Path,
         # ping вместо timeout: в DETACHED-процессе без консоли timeout
         # завершается сразу (ревью 18.10), ping даёт реальную паузу.
         "ping -n 5 127.0.0.1 >nul",
-        f'taskkill /F /IM {exe_name} >nul 2>&1',
+        # Только собственный PID: /IM убивал и вторую копию GUI из другой
+        # папки (обновление одной установки ломало другую).
+        f'taskkill /F /PID {os.getpid()} >nul 2>&1',
         "ping -n 3 127.0.0.1 >nul",
         f'move /y "%~dp0{exe_name}.new" "%~dp0{exe_name}" >nul',
         "if errorlevel 1 (",

@@ -35,3 +35,13 @@ def test_ascii_mei_path_still_cleaned(tmp_path):
         mei_dir=mei)
     text = bat.read_text(encoding="ascii")
     assert "rmdir" in text
+
+def test_self_update_kills_own_pid_not_all_copies(tmp_path):
+    import os
+    data = b"exe-bytes"
+    z = _zip_with_exe(tmp_path, data)
+    bat = updater.prepare_exe_update(
+        z, tmp_path, exe_sha256=hashlib.sha256(data).hexdigest())
+    text = bat.read_text(encoding="ascii")
+    assert "/IM Zapret2GUI.exe" not in text
+    assert f"/PID {os.getpid()}" in text
