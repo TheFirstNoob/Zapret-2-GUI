@@ -395,9 +395,12 @@ def _nrpt_count() -> int:
     return 0
 
 
-def _write_hosts(ip: str) -> None:
+def _write_hosts(ip: str) -> list[str]:
     lines = _read_hosts()
-    # backup делает apply; здесь только чистим и пишем
+    # backup делает apply; здесь только чистим и пишем. Возвращаем удалённые
+    # пользовательские строки, чтобы disable() вернул их (раньше полный режим
+    # терял ручные пины Discord в hosts).
+    removed: list[str] = []
     out = []
     for line in lines:
         s = line.strip()
@@ -405,6 +408,7 @@ def _write_hosts(ip: str) -> None:
             continue
         parts = s.split()
         if s and not s.startswith("#") and len(parts) >= 2 and any(_host_matches(h) for h in parts[1:]):
+            removed.append(line)
             continue
         out.append(line)
     while out and not out[-1].strip():
@@ -419,6 +423,7 @@ def _write_hosts(ip: str) -> None:
         tmp.replace(HOSTS_PATH)
     except OSError as e:
         raise DiscordFixError(f"не удалось записать hosts: {e}") from e
+    return removed
 
 
 class _DnsServer:
@@ -612,10 +617,15 @@ def _shutdown_cleanup() -> None:
         try:
             from core.utils import app_root
             st = _read_state(app_root())
-            if st.get("enabled") and st.get("mode") == "task":
-                return
         except Exception:
-            pass
+            st = {}
+        # Не трогаем NRPT без своего state: иначе выход второй копии без
+        # состояния снимал правила NRPT, созданные другой копией.
+        if not st.get("enabled"):
+            _stop_server()
+            return
+        if st.get("mode") in ("task", "hosts"):
+            return
     _stop_server()
     try:
         _nrpt_remove()
@@ -876,7 +886,7 @@ def enable(root: Path, ip: Optional[str] = None) -> dict:
         "hosts_backup": str(_backup_path(root)),
     }
     try:
-        _write_hosts(selected)
+        st["removed_hosts_lines"] = _write_hosts(selected)
         _write_state(root, st)
         if _try_task_enable(root):
             st["mode"] = "task"
@@ -938,8 +948,7 @@ def disable(root: Path) -> dict:
         HOSTS_PATH.write_text("\n".join(out).rstrip() + "\n", encoding="utf-8")
     except OSError as e:
         raise DiscordFixError(f"не удалось очистить hosts: {e}") from e
-    if st.get("mode") == "hosts":
-        _restore_hosts_removed(list(st.get("removed_hosts_lines") or []))
+    _restore_hosts_removed(list(st.get("removed_hosts_lines") or []))
     try:
         _state_path(root).unlink(missing_ok=True)
     except OSError:

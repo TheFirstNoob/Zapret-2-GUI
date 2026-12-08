@@ -141,3 +141,24 @@ def test_rotate_changes_selected_ip(tmp_path, monkeypatch):
     assert out["selected_ip"] == "23.227.38.74"
     txt = discord_fix.HOSTS_PATH.read_text(encoding="utf-8")
     assert "23.227.38.74 discord.com" in txt
+
+def test_disable_restores_full_mode_removed_hosts(tmp_path, monkeypatch):
+    hosts = _setup(tmp_path, monkeypatch)
+    discord_fix.enable(tmp_path, ip="23.227.38.5")
+    txt = hosts.read_text(encoding="utf-8")
+    assert "162.159.128.233 discord.com" not in txt
+    discord_fix.disable(tmp_path)
+    txt = hosts.read_text(encoding="utf-8")
+    assert "162.159.128.233 discord.com" in txt
+    assert "127.0.0.1 example.com" in txt
+
+
+def test_shutdown_cleanup_without_state_does_not_remove_nrpt(tmp_path, monkeypatch):
+    _setup(tmp_path, monkeypatch)
+    calls = {"nrpt": 0}
+    monkeypatch.setattr(discord_fix, "_nrpt_remove",
+                        lambda: calls.__setitem__("nrpt", calls["nrpt"] + 1))
+    from core import utils
+    monkeypatch.setattr(utils, "app_root", lambda: tmp_path)
+    discord_fix._shutdown_cleanup()
+    assert calls["nrpt"] == 0
