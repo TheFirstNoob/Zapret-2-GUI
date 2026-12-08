@@ -4,7 +4,6 @@ import ctypes
 import os
 import secrets
 import shutil
-import socket
 import subprocess
 import sys
 import tempfile
@@ -388,12 +387,6 @@ def _check_launch_location(exe_dir: Path) -> None:
         return
 
 
-def _find_free_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        s.bind(("", 0))
-        return s.getsockname()[1]
-
-
 def _acquire_single_instance() -> bool:
     """Один экземпляр GUI на машину. False - уже запущен, выходим.
 
@@ -626,10 +619,11 @@ def main_gui() -> None:
     app_token = secrets.token_hex(16)
     init(root_dir, app_token)
 
-    port = _find_free_port()
+    # Bind port 0 directly: отдельный _find_free_port давал TOCTOU-окно
+    # между закрытием тестового сокета и bind сервера.
+    httpd = create_server("127.0.0.1", 0)
+    port = int(httpd.server_port)
     base_url = f"http://127.0.0.1:{port}"
-
-    httpd = create_server("127.0.0.1", port)
 
     def run_server() -> None:
         httpd.serve_forever()
