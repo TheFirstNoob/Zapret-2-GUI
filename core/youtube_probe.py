@@ -452,12 +452,14 @@ def _kill_tree(proc: Optional[subprocess.Popen], profile: Path) -> None:
                 proc.kill()
             except Exception:  # noqa: BLE001
                 pass
-    # дети после terminate: только по владельцу профиля, не по имени вслепую
+    # дети после terminate: только по владельцу профиля, не по имени вслепую.
+    # Апостроф в пути (C:\Users\O'Brien) иначе ломает PowerShell-строку.
+    ps_profile = str(profile).replace("'", "''")
     try:
         subprocess.run(
             ["powershell", "-NoProfile", "-NonInteractive", "-Command",
              "Get-CimInstance Win32_Process -Filter \"Name='chrome.exe' or Name='msedge.exe'\" | "
-             "Where-Object { $_.CommandLine -like '*" + str(profile) + "*' } | "
+             "Where-Object { $_.CommandLine -like '*" + ps_profile + "*' } | "
              "ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"],
             capture_output=True, timeout=20,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
