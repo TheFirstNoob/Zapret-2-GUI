@@ -114,6 +114,8 @@ tochka-tech.com
 tochka.com
 vtb.ru
 steamcommunity.com
+steamcontent.com
 steampowered.com
+steamstatic.com
 steamusercontent.com
 2fa.fb.tools
