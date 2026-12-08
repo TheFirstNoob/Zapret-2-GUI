@@ -163,6 +163,21 @@ def _verify_release_inputs(version: str, tag: str) -> list[str]:
             errors.append(f"sha256 {canon} не совпадает с manifest")
         if int(art.get("size", -1)) != src.stat().st_size:
             errors.append(f"size {canon} не совпадает с manifest")
+        # Сайдкар .sha256 публикуется рядом с zip: он обязан совпадать с
+        # zip-файлом и манифестом, иначе пользователь сверит хеш и получит
+        # ложное несовпадение (или stale-хеш от прошлой сборки).
+        sidecar = REPO / "Windows build" / f"{canon}.sha256"
+        if not sidecar.exists():
+            errors.append(f"нет sidecar {sidecar.name}")
+            continue
+        try:
+            side_text = sidecar.read_text(encoding="ascii").strip()
+        except OSError as e:
+            errors.append(f"не читается sidecar {sidecar.name}: {e}")
+            continue
+        side_digest = side_text.split()[0].lower() if side_text else ""
+        if side_digest != str(art.get("sha256", "")).lower():
+            errors.append(f"sidecar {sidecar.name} не совпадает с manifest")
     # Portable: без runtime-секции апдейт python/ не доставит (T22).
     portable_src = REPO / "Windows build" / ASSETS["portable"][0]
     if portable_src.exists():
