@@ -174,3 +174,5 @@
 48.102.233.174 stitch.withgoogle.com
 48.102.233.174 flow.google.com
 48.102.233.174 notebook.google.com
+# YouTube thumbnails CDN: pinned working IP, 2026-12-08 (Flowseal preview issue)
+142.251.154.13 i.ytimg.com
