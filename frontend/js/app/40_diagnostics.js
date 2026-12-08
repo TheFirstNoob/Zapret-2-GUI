@@ -43,10 +43,14 @@ const DiagnosticsPage = {
         const mc = res.media_check || {};
         const bytes = mc.media_bytes || 0;
         let detail = '';
-        if (h3 != null) {
+        if (bytes > 0 && h3 != null) {
           detail += h3 ? ' · QUIC: ' + Math.round(h3 * 100) + '%' : ' · QUIC не подтверждён';
         }
-        if (bytes) detail += ' · медиа ' + (bytes / 1048576).toFixed(1) + ' МБ';
+        if (bytes) {
+          detail += ' · медиа ' + (bytes / 1048576).toFixed(1) + ' МБ';
+        } else {
+          detail += ' · медиа-байт нет: видео/QUIC не подтверждён';
+        }
         const errs = (mc && mc.request_errors) || {};
         if (errs['net::ERR_NAME_NOT_RESOLVED']) {
           detail += ' · DNS в отдельном окне не сработал — проверьте VPN или Secure DNS';

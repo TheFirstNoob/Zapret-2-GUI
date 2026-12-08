@@ -123,3 +123,25 @@ def test_quic_plain_mode_without_force(monkeypatch, tmp_path) -> None:
     assert st["result"]["mode"] == "plain"
     assert st["result"]["force_quic"] is False
     assert st["result"]["h3_share"] == 0.0
+
+def test_quic_h3_share_requires_media_bytes(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(quic_api, "get_root_dir", lambda: tmp_path)
+    monkeypatch.setattr(quic_api.youtube_probe, "open_quic_session",
+                        lambda vid, prof, **kw: {"pid": 1, "port": 1,
+                                                 "url": "u", "hosts": [],
+                                                 "profile": str(prof)})
+    monkeypatch.setattr(quic_api.youtube_probe, "sample_session",
+                        lambda port, seconds=12.0: {"protocols": {"h3": 2},
+                                                    "remote_ips": ["1.2.3.4"],
+                                                    "media_bytes": 0, "error": ""})
+    monkeypatch.setattr(quic_api.youtube_probe, "close_quic_session", lambda prof: None)
+    out = quic_api.youtube_quic_start(_Ctx(), {"url": "https://youtu.be/-Td4It4H_Uc"})
+    assert out["status"] == "ok"
+    for _ in range(50):
+        st = quic_api.youtube_quic_status(_Ctx())
+        if st["state"] in ("done", "error"):
+            break
+        time.sleep(0.05)
+    st = quic_api.youtube_quic_status(_Ctx())
+    assert st["state"] == "done", st
+    assert st["result"]["h3_share"] is None

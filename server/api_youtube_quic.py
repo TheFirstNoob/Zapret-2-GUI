@@ -98,8 +98,13 @@ def youtube_quic_start(ctx: AppContext, data: dict) -> dict:
             protos = check.get("protocols") or {}
             h3 = int(protos.get("h3", 0))
             total = sum(int(v) for v in protos.values())
-            res = {**res, "media_check": check,
-                   "h3_share": round(h3 / total, 2) if total else 0.0}
+            media_bytes = int(check.get("media_bytes") or 0)
+            # Протокол h3 без медиа-байт не подтверждает видео: не выдаём
+            # 100% QUIC, если браузер не получил ни байта медиа.
+            h3_share = (round(h3 / total, 2)
+                        if total and media_bytes > 0 else None)
+            res = {**res, "media_check": check, "media_bytes": media_bytes,
+                   "h3_share": h3_share}
             _set(state="done", phase="браузер открыт",
                  result={**res, "video_id": video_id, "hosts": hosts,
                          "mode": mode, "force_quic": bool(force)},
