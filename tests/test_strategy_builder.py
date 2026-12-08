@@ -76,3 +76,25 @@ def test_build_custom_picks_segment_by_family(tmp_path: Path):
     assert "alt_discord" in text and "alt_google" in text and "alt_general" in text
     assert "default_discord" not in text
     assert "(из alt)" in text
+
+def test_media_segment_is_not_family_verified():
+    assert sb.segment_family("Discord Media TCP") is None
+
+
+def test_custom_uses_tls_443_not_media_block_for_discord(tmp_path: Path):
+    root = _make_root(tmp_path)
+    default = _preset("--wf-tcp-out\n80,443", [
+        ("Discord Media TCP", "--filter-tcp\n2053,2083,2087,2096,8443"),
+        ("Discord TCP tls", "--filter-tcp\n443"),
+        ("Google TCP tls", "--filter-tcp\n443"),
+        ("General TCP", "--filter-tcp\n443"),
+        ("Discord Voice", "--filter-udp\n19294-19344"),
+        ("QUIC Google", "--filter-udp\n443"),
+    ])
+    (root / "presets" / "default.txt").write_text(default, encoding="utf-8")
+
+    assert sb.build_custom(root, {})["error"] is None
+    text = (root / "presets" / "custom.txt").read_text(encoding="utf-8")
+    # Первый профиль может лежать в header (до первого --new).
+    assert ("--comment=Discord TCP tls (из default)\n"
+            "--filter-tcp\n443") in text, text

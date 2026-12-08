@@ -22,6 +22,11 @@ def segment_family(name: str) -> Optional[str]:
     писал в custom "(из <другого пресета)" - стратегия не соответствовала
     измеренной. Матчим по смыслу, а не по точной строке."""
     n = name.strip().lower()
+    if "media" in n:
+        # Discord Media TCP (порты 2053/2083/...) - KEEP-сегмент, не
+        # проверяется тестером; family-матчинг не должен выбрать его
+        # вместо Discord TCP tls (443).
+        return None
     if "discord" in n and ("tcp" in n or "tls" in n):
         return "discord"
     if "google" in n and ("tcp" in n or "tls" in n):
