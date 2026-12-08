@@ -178,6 +178,12 @@ def cdn_recommendation(ctx: AppContext, data: dict) -> dict:
     protection: set[str] = set()
     if working_domains:
         protection = _resolve_many(working_domains)
+        if not protection:
+            # Пустой protection даёт safe_prefixes /24 и может задеть
+            # соседний CDN-IP. Лучше отказать, чем портить чужой трафик.
+            return {"status": "error", "message":
+                    "Не удалось получить IP рабочих CDN-хостов - "
+                    "правка ipset отменена (protection пуст)"}
     ok, msg, entries = _plan_cdn_action(domain, action, ips, protection, ipset_mode)
     if not ok:
         return {"status": "error", "message": msg}
@@ -263,6 +269,11 @@ def cdn_apply_all(ctx: AppContext, data: dict) -> dict:
     protection: set[str] = set()
     if working_domains:
         protection = _resolve_many(working_domains)
+        if not protection:
+            return {"status": "error", "message":
+                    "Не удалось получить IP рабочих CDN-хостов - "
+                    "пакет ipset-правок отменён (protection пуст)",
+                    "applied": [], "skipped": []}
     pending: dict[str, list[str]] = {}
     applied: list[str] = []
     skipped: list[dict] = []

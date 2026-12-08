@@ -101,3 +101,20 @@ def test_already_excluded_domain_not_duplicated(monkeypatch, tmp_path):
         "bad.example", "exclude", [], set(), ipset_mode=False)
     assert ok and entries == []
     assert "уже в исключениях" in msg
+
+def test_cdn_recommendation_fails_closed_without_protection(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    monkeypatch.setattr(api_cdn, "checkers_busy", lambda: None)
+    monkeypatch.setattr(api_cdn, "_resolve_many", lambda *_a, **_k: set())
+    monkeypatch.setattr(api_cdn, "get_root_dir", lambda: tmp_path)
+    monkeypatch.setattr(api_cdn, "get_config_manager", lambda: SimpleNamespace(
+        load=lambda: SimpleNamespace(ipset_catchall=True, last_profile="default")))
+    called = []
+    monkeypatch.setattr(api_cdn, "_plan_cdn_action",
+                        lambda *_a, **_k: called.append(1) or (True, "", []))
+    out = api_cdn.cdn_recommendation(None, {
+        "domain": "cdn.example", "action": "ipset-include",
+        "ips": ["203.0.113.5"], "working_domains": ["alive.example"]})
+    assert out["status"] == "error"
+    assert "IP" in out["message"] or "protection" in out["message"].lower()
+    assert not called
