@@ -390,11 +390,20 @@ def _check_net() -> list[Check]:
             # 3) если HTTP тоже мёртв - classify_block (SNI-swap) отличает
             #    «десинк ломает клиент/движок не берёт» от реального блока.
             if http_code is not None and http_code >= 100:
-                checks.append(Check(f"net_{host}", name, "ok",
-                                    "сайт отвечает (HTTP) - интернет работает",
-                                    tech=f"TLS probe: no code (сторонний TLS-клиент "
-                                         f"под обходом не проходит, квирк google-класса); "
-                                         f"HTTP {http_code} - сеть жива"))
+                if kind == "youtube" or host == "i.ytimg.com":
+                    # HTTP/80 доказывает связность, но не HTTPS/CDN и не
+                    # видео-путь: зелёный здесь был ложным подтверждением.
+                    checks.append(Check(f"net_{host}", name, "warn",
+                                        "сайт отвечает только по HTTP - HTTPS и видео-путь "
+                                        "не подтверждены (это не доказательство, что видео работает)",
+                                        tech=f"TLS probe: no code; HTTP {http_code} only; "
+                                             "video/CDN path NOT measured"))
+                else:
+                    checks.append(Check(f"net_{host}", name, "ok",
+                                        "сайт отвечает (HTTP) - интернет работает",
+                                        tech=f"TLS probe: no code (сторонний TLS-клиент "
+                                             f"под обходом не проходит, квирк google-класса); "
+                                             f"HTTP {http_code} - сеть жива"))
                 continue
             quirk = host in _QUIC_QUIRK_HOSTS
             if quirk and kind == "upload_check":
@@ -420,9 +429,9 @@ def _check_net() -> list[Check]:
             bkind = kind_block.get("kind", "")
             if bkind == "sni_block":
                 checks.append(Check(f"net_{host}", name, "warn",
-                                    "IP живой, блокировка только по SNI - обход обязан брать этот хост. "
-                                    "Если сайт всё же не открывается - проблема в стратегии/списках, "
-                                    "проверьте её в «Подборе стратегии»",
+                                    "IP живой, блокировка по SNI. Проверьте стратегию/списки; "
+                                    "если не помогает, это может быть route/allowlist-класс "
+                                    "(например GGC/TLS-CH), который desync не лечит",
                                     tech=f"classify: {bkind}; {kind_block.get('tech', '')}"
                                          + ("; quirk google-класса: 000 у curl ожидаем"
                                             if quirk else "")))
@@ -466,10 +475,11 @@ def _check_net() -> list[Check]:
             c.id == "net_www.youtube.com" and c.status == "ok" for c in checks):
         for c in checks:
             if c.id == "net_i.ytimg.com" and c.status in ("fail", "warn"):
-                c.status = "ok"
-                c.detail = ("YouTube работает (аватары, видео, комментарии) - сторонняя TLS-проба "
-                            "к CDN не проходит, браузер ходит через QUIC, это не блокировка")
-                c.tech = "TLS probe dropped; www.youtube.com reachable - QUIC path OK"
+                c.status = "warn"
+                c.detail = ("YouTube UI доступен, но видео/CDN-путь не подтверждён: сторонняя "
+                            "TLS-проба к i.ytimg.com не прошла. Это не значит, что видео работает")
+                c.tech = ("TLS probe dropped; www.youtube.com reachable; "
+                          "video/QUIC path NOT measured")
     return checks
 
 
