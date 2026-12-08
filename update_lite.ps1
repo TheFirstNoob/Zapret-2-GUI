@@ -10,11 +10,12 @@ if (Test-Path $vf) { $local = (Get-Content $vf -Raw).Trim() }
 Write-Host "Zapret 2 lite - проверка обновлений"
 Write-Host "Установлено: $local`n"
 
-# Источники: GitHub raw -> jsDelivr-зеркало -> GitHub API (contents/VERSION).
+# Источники: опубликованный release.json (не draft VERSION из main).
+# GitHub raw -> jsDelivr-зеркало -> GitHub API (contents/release.json).
 $urls = @(
-    "https://raw.githubusercontent.com/TheFirstNoob/Zapret-2-GUI/main/VERSION",
-    "https://cdn.jsdelivr.net/gh/TheFirstNoob/Zapret-2-GUI@main/VERSION",
-    "https://api.github.com/repos/TheFirstNoob/Zapret-2-GUI/contents/VERSION"
+    "https://raw.githubusercontent.com/TheFirstNoob/Zapret-2-GUI/main/release.json",
+    "https://cdn.jsdelivr.net/gh/TheFirstNoob/Zapret-2-GUI@main/release.json",
+    "https://api.github.com/repos/TheFirstNoob/Zapret-2-GUI/contents/release.json"
 )
 $latest = ""
 foreach ($u in $urls) {
@@ -30,7 +31,10 @@ foreach ($u in $urls) {
                 }
             } catch { }
         }
-        $m = [regex]::Match($txt, "\d+(?:\.\d+)*")
+        $ver = ""
+        try { $j = $txt | ConvertFrom-Json; $ver = [string]$j.version } catch { }
+        if (-not $ver) { continue }
+        $m = [regex]::Match($ver, "\d+(?:\.\d+)*")
         if ($m.Success) { $latest = $m.Value; break }
     } catch { }
 }
