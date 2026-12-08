@@ -731,3 +731,28 @@ def test_worker_plain_restart_when_runtime_up_to_date(tmp_path: Path,
     text = bat.read_text(encoding="ascii")
     assert "move /y" not in text          # переключать нечего
     assert "taskkill /F /PID" in text
+
+def test_apply_preserves_rollback_backups_when_rollback_fails(
+        tmp_path: Path, monkeypatch) -> None:
+    root = tmp_path / "portable"
+    app = make_app(root, required_rev="rev-1")
+    rt = make_runtime(root, "rev-1")
+    (app / "core" / "config.py").write_text(
+        'VERSION = "Pre-Release 0.11"\n', encoding="utf-8")
+    zp = build_portable_zip(root, version="Pre-Release 0.12",
+                            runtime_rev="rev-1")
+    real_copy = up.shutil.copyfile
+
+    def failing_rollback(src, dst, *a, **k):
+        if "__rollback__" in str(src):
+            raise OSError(32, "locked for test")
+        return real_copy(src, dst, *a, **k)
+
+    monkeypatch.setattr(up.shutil, "copyfile", failing_rollback)
+    with pytest.raises(RuntimeError) as ei:
+        up.apply_portable(zp, app, expected_version="Pre-Release 0.13")
+    msg = str(ei.value)
+    assert "резервные копии" in msg
+    saved = list((app / "updates").glob("_rollback_*"))
+    assert saved, msg
+    assert any((d / "core" / "config.py").is_file() for d in saved)
