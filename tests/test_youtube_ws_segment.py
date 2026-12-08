@@ -152,3 +152,20 @@ def test_update_service_compare_uses_saved_flag(tmp_path, monkeypatch):
     api_update.run_update_worker("exe", "fixture", {})
     assert api_update.STATE.updater_state["error"] is None
     assert seen.get("youtube_ws_segment") is True
+
+def _tcp_in_positions(args: list[str]) -> list[int]:
+    return [i for i, arg in enumerate(args)
+            if arg == "--wf-tcp-in" or arg.startswith("--wf-tcp-in=")]
+
+
+@pytest.mark.parametrize("preset", RELEASE_PRESETS, ids=lambda p: p)
+def test_on_captures_inbound_tcp_for_wssize(preset):
+    """wssize_compensate needs incoming SYN-ACK; without wf-tcp-in it is dead."""
+    preset_path = ROOT / "presets" / f"{preset}.txt"
+    on, _ = args_golden._build({"preset": preset_path, "youtube_ws_segment": True})
+    positions = _tcp_in_positions(on)
+    assert len(positions) == 1, on
+    idx = positions[0]
+    value = (on[idx + 1] if on[idx] == "--wf-tcp-in"
+             else on[idx].split("=", 1)[1])
+    assert "443" in value.split(","), (preset, value)

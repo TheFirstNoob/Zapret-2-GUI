@@ -424,6 +424,7 @@ def _with_youtube_ws_segment(tokens: list[str], lua_dir: Path, lists_dir: Path,
     base: list[str] = []
     raw_filter = ""
     tcp_empty = False
+    tcp_in = False
     source = iter(tokens)
     for token in source:
         option, sep, value = token.partition("=")
@@ -434,6 +435,9 @@ def _with_youtube_ws_segment(tokens: list[str], lua_dir: Path, lists_dir: Path,
                 raise ValueError("Не задано значение --wf-raw-filter")
         elif option == "--wf-tcp-empty":
             tcp_empty = not sep or value == "1"
+        elif option == "--wf-tcp-in":
+            tcp_in = True
+            base.append(token)
         elif option != "--ipcache-hostname":
             base.append(token)
 
@@ -446,6 +450,11 @@ def _with_youtube_ws_segment(tokens: list[str], lua_dir: Path, lists_dir: Path,
         return tokens
 
     extra = ["--ipcache-hostname=1", "--wf-tcp-empty=1"]
+    # wssize_compensate включается только по входящему SYN+ACK. Без inbound
+    # capture scale=1 остаётся выставленным, и окно приёма трактуется в 128
+    # раз меньше (P0 2026-12-08). auto.txt уже содержит --wf-tcp-in.
+    if not tcp_in:
+        extra += ["--wf-tcp-in", "443"]
     # Сегмент использует блоб google_tls: в штатных пресетах он объявлен,
     # но пользовательский пресет может быть без него — добавляем объявление,
     # чтобы toggle не ломал запуск.
