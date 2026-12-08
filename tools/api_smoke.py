@@ -7,8 +7,11 @@ r"""Смоук-стенд HTTP-API (репо-локальный; службу/с
 endpoints 200/ok, 404 на неизвестные, 403 без токена, 404 static-miss.
 Exit 0/1. Использовался для приёмки таблиц роутов (аудит #1).
 """
+import atexit
 import json
+import shutil
 import sys
+import tempfile
 import threading
 import time
 import urllib.error
@@ -31,7 +34,16 @@ def main() -> int:
             stream.reconfigure(encoding="utf-8", errors="backslashreplace")
         except (AttributeError, ValueError):
             pass
-    init(str(REPO), TOKEN)
+    # Герметичный корень: не запускаем startup-recovery/Discord atexit на
+    # реальном репо и не пишем в его logs/config.
+    smoke_root = Path(tempfile.mkdtemp(prefix="zapret2_smoke_"))
+    for name in ("frontend", "presets", "lists", "lua", "blobs", "bin",
+                 "windivert"):
+        src = REPO / name
+        if src.exists():
+            shutil.copytree(src, smoke_root / name)
+    atexit.register(shutil.rmtree, smoke_root, True)
+    init(str(smoke_root), TOKEN)
     httpd = create_server("127.0.0.1", PORT)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     time.sleep(0.4)
@@ -158,6 +170,7 @@ def main() -> int:
         ok = ok and e.code == 403
 
     stop_server()
+    shutil.rmtree(smoke_root, ignore_errors=True)
     print("ИТОГ:", "OK" if ok else "FAIL")
     return 0 if ok else 1
 
