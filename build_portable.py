@@ -29,6 +29,8 @@ PY = PORTABLE / "python"
 
 PY_VER = "3.13.14"
 PY_URL = f"https://www.python.org/ftp/python/{PY_VER}/python-{PY_VER}-embed-amd64.zip"
+# SHA256 python-3.13.14-embed-amd64.zip (python.org SPDX SBOM, 2026-06-10).
+PY_SHA256 = "90b4e5b9898b72d744650524bff92377c367f44bd5fbd09e3148656c080ad907"
 PY_SHORT = "".join(PY_VER.split(".")[:2])  # 3.13.14 -> 313 (dll/pth используют короткую форму)
 
 COPY_DIRS = ("bin", "blobs", "lua", "lists", "presets", "windivert", "frontend", "core", "server")
@@ -109,11 +111,34 @@ def write_runtime_markers(app_dir: pathlib.Path, py_dir: pathlib.Path,
     return rev
 
 
-def _download(url: str, dest: pathlib.Path) -> None:
+def _file_sha256(path: pathlib.Path) -> str:
+    import hashlib
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _download(url: str, dest: pathlib.Path, expected_sha256: str) -> None:
+    expected = expected_sha256.strip().lower()
     if dest.exists() and dest.stat().st_size > 0:
-        return
+        if _file_sha256(dest) == expected:
+            return
+        dest.unlink(missing_ok=True)
     print(f"downloading {url}")
-    urllib.request.urlretrieve(url, dest)
+    part = dest.with_name(dest.name + ".part")
+    part.unlink(missing_ok=True)
+    try:
+        urllib.request.urlretrieve(url, part)
+        got = _file_sha256(part)
+        if got != expected:
+            raise RuntimeError(
+                f"python-embed sha256 mismatch: {got} != {expected}")
+        part.replace(dest)
+    except BaseException:
+        part.unlink(missing_ok=True)
+        raise
 
 
 def main() -> None:
@@ -126,7 +151,7 @@ def main() -> None:
     PY.mkdir()
     tmp_zip = ROOT / "build" / "python-embed.zip"
     tmp_zip.parent.mkdir(exist_ok=True)
-    _download(PY_URL, tmp_zip)
+    _download(PY_URL, tmp_zip, PY_SHA256)
     with zipfile.ZipFile(tmp_zip) as zf:
         zf.extractall(PY)
     # включаем site-packages
