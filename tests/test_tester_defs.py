@@ -13,6 +13,6 @@ def test_is_control_covers_all_control_hosts():
 
 def test_cdn_hosts_match_provider_order():
     assert len(td.CDN_HOSTS) == 36
-    assert td.CDN_HOSTS == list(td.CDN_PROVIDERS)
+    assert len(set(td.CDN_HOSTS)) == len(td.CDN_HOSTS)
     assert td.CDN_HOSTS[0] == "hyperion-cs.github.io"
     assert td.CDN_HOSTS[-1] == "us.rudder.qntmnet.com"

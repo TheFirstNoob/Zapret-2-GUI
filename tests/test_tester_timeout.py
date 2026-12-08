@@ -15,17 +15,3 @@ def test_domain_tests_use_stable_score_timeout(monkeypatch):
     t._run_domain_tests(["example.com"])
     assert captured["timeout"] == float(timeouts.HTTP)
     assert timeouts.HTTP == 6
-
-
-def test_probe_timeout_is_not_rtt_scaled():
-    t = tester.Zapret2Tester.__new__(tester.Zapret2Tester)
-    t.probe_timeout = 6.0
-    t.timeout = 2.0  # RTT-сжатый (историческое поведение)
-    captured = {}
-
-    class FakeResult:
-        results = []
-
-    monkeypatch = None
-
-    assert t.probe_timeout == 6.0

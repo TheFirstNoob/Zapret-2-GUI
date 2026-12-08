@@ -81,10 +81,13 @@ def test_pause_and_end_transitions_are_not_stalls() -> None:
 
 
 def test_stall_duration_stops_at_last_frozen_sample() -> None:
-    # t: 1,1,2; wall: 0,1,2 -> замерший интервал 1 c, не 2 c.
+    # t: 1,1,1,2; wall: 0,1,2,3 -> замерший интервал 2 c (до ts=2),
+    # а не 3 c (до момента, когда медиа уже продвинулось).
     samples = [
         {"t": 1.0, "ts": 0.0}, {"t": 1.0, "ts": 1.0},
-        {"t": 2.0, "ts": 2.0},
+        {"t": 1.0, "ts": 2.0}, {"t": 2.0, "ts": 3.0},
     ]
     m = yd.compute_metrics(samples, window_s=30)
-    assert m.stalls == 0
+    assert m.stalls == 1
+    assert m.stall_total_s == 2.0
+    assert m.longest_stall_s == 2.0
