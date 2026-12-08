@@ -162,3 +162,25 @@ def test_shutdown_cleanup_without_state_does_not_remove_nrpt(tmp_path, monkeypat
     monkeypatch.setattr(utils, "app_root", lambda: tmp_path)
     discord_fix._shutdown_cleanup()
     assert calls["nrpt"] == 0
+
+def test_ensure_started_keeps_manual_pin_added_after_enable(tmp_path, monkeypatch):
+    hosts = _setup(tmp_path, monkeypatch)
+    discord_fix.enable(tmp_path, ip="23.227.38.5")
+    with open(hosts, "a", encoding="utf-8") as f:
+        f.write("203.0.113.9 discord.com\n")
+    monkeypatch.setattr(discord_fix, "_server_status", lambda: (False, ""))
+    discord_fix.ensure_started(tmp_path)
+    discord_fix.disable(tmp_path)
+    assert "203.0.113.9 discord.com" in hosts.read_text(encoding="utf-8")
+
+
+def test_rotate_keeps_manual_pin_added_after_enable(tmp_path, monkeypatch):
+    hosts = _setup(tmp_path, monkeypatch)
+    discord_fix.enable(tmp_path, ip="23.227.38.5")
+    with open(hosts, "a", encoding="utf-8") as f:
+        f.write("203.0.113.10 discord.com\n")
+    monkeypatch.setattr(discord_fix, "choose_candidate",
+                        lambda root: "23.227.38.74")
+    discord_fix.rotate(tmp_path)
+    discord_fix.disable(tmp_path)
+    assert "203.0.113.10 discord.com" in hosts.read_text(encoding="utf-8")

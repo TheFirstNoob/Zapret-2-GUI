@@ -294,6 +294,20 @@ def _write_hosts_static(mapping: dict[str, str]) -> list[str]:
     return removed
 
 
+def _remember_removed(st: dict, removed: list[str]) -> None:
+    """Накопить удалённые пользовательские строки для disable().
+
+    _write_hosts вызывается не только enable(), но и ensure_started()/rotate();
+    они обязаны складывать новые удалённые строки в state, иначе ручной пин,
+    добавленный после включения, исчезнет навсегда.
+    """
+    old = list(st.get("removed_hosts_lines") or [])
+    for line in removed:
+        if line not in old:
+            old.append(line)
+    st["removed_hosts_lines"] = old
+
+
 def _restore_hosts_removed(removed: list[str]) -> None:
     if not removed:
         return
@@ -705,7 +719,9 @@ def ensure_started(root: Path) -> None:
             st["updated"] = _now()
             _write_state(root, st)
             ip = new_ip
-        _write_hosts(ip)
+        _remember_removed(st, _write_hosts(ip))
+        st["updated"] = _now()
+        _write_state(root, st)
         _start_server(ip)
         _nrpt_add()
         _flush_dns()
@@ -977,7 +993,7 @@ def rotate(root: Path) -> dict:
         except Exception:
             service_mode = False
     try:
-        _write_hosts(selected)
+        _remember_removed(st, _write_hosts(selected))
         st.update(selected_ip=selected, updated=_now(), previous_ip=old)
         _write_state(root, st)
         if service_mode:
