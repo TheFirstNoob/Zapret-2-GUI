@@ -184,3 +184,21 @@ def test_rotate_keeps_manual_pin_added_after_enable(tmp_path, monkeypatch):
     discord_fix.rotate(tmp_path)
     discord_fix.disable(tmp_path)
     assert "203.0.113.10 discord.com" in hosts.read_text(encoding="utf-8")
+
+
+def test_ensure_started_does_not_restore_managed_candidate_lines(tmp_path, monkeypatch):
+    """K1: managed block lines must never be remembered as user pins."""
+    hosts = _setup(tmp_path, monkeypatch)
+    discord_fix.enable(tmp_path, ip="23.227.38.5")
+    monkeypatch.setattr(discord_fix, "_server_status", lambda: (False, ""))
+    discord_fix.ensure_started(tmp_path)
+    discord_fix.disable(tmp_path)
+    txt = hosts.read_text(encoding="utf-8")
+    assert "162.159.128.233 discord.com" in txt
+    assert "23.227.38.5 discord.com" not in txt
+
+
+def test_fandom_is_not_part_of_discord_fix():
+    """Fandom is not Discord/Cloudflare auth; pinning it to a Discord edge breaks it."""
+    managed = discord_fix.APEX_HOSTS + discord_fix.STATIC_HOSTS + discord_fix.NRPT_ZONES
+    assert not any("fandom" in host for host in managed)

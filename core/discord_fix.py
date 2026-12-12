@@ -61,7 +61,6 @@ APEX_HOSTS = [
     "challenges.cloudflare.com", "cloudflare-ech.com",
     "auth0.com", "www.auth0.com",
     "api.epicgames.dev", "www.epicgames.com", "store.epicgames.com",
-    "fandom.com", "www.fandom.com",
 ]
 
 # Статический hosts-режим: только точные имена, которые не меняются.
@@ -73,7 +72,7 @@ STATIC_HOSTS = [
     "images-ext-1.discordapp.net", "images-ext-2.discordapp.net",
     "updates.discord.com", "discord.gg",
     "cloudflare.com", "challenges.cloudflare.com", "auth0.com",
-    "api.epicgames.dev", "fandom.com",
+    "api.epicgames.dev",
 ]
 
 # NRPT: любые subdomains этих зон -> локальный DNS
@@ -81,7 +80,7 @@ NRPT_ZONES = [
     ".discord", ".discord.com", ".discord.gg", ".discord.media",
     ".discordapp.com", ".discordapp.net",
     ".cloudflare.com", ".cloudflareaccess.com", ".cloudflare-dns.com",
-    ".auth0.com", ".epicgames.dev", ".epicgames.com", ".fandom.com",
+    ".auth0.com", ".epicgames.dev", ".epicgames.com",
 ]
 
 BLOCK_BEGIN = "# >>> Zapret2GUI DiscordFix >>>"
@@ -416,9 +415,16 @@ def _write_hosts(ip: str) -> list[str]:
     # терял ручные пины Discord в hosts).
     removed: list[str] = []
     out = []
+    skip = False
     for line in lines:
         s = line.strip()
-        if s in (BLOCK_BEGIN, BLOCK_END):
+        if s == BLOCK_BEGIN:
+            skip = True
+            continue
+        if s == BLOCK_END:
+            skip = False
+            continue
+        if skip:
             continue
         parts = s.split()
         if s and not s.startswith("#") and len(parts) >= 2 and any(_host_matches(h) for h in parts[1:]):
