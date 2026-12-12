@@ -202,3 +202,28 @@ def test_fandom_is_not_part_of_discord_fix():
     """Fandom is not Discord/Cloudflare auth; pinning it to a Discord edge breaks it."""
     managed = discord_fix.APEX_HOSTS + discord_fix.STATIC_HOSTS + discord_fix.NRPT_ZONES
     assert not any("fandom" in host for host in managed)
+
+
+def test_missing_hosts_is_created_and_treated_as_empty(tmp_path, monkeypatch):
+    hosts = _setup(tmp_path, monkeypatch)
+    hosts.unlink()
+    assert discord_fix.scan_hosts(tmp_path)["count"] == 0
+    discord_fix.enable(tmp_path, ip="23.227.38.5")
+    assert hosts.is_file()
+    txt = hosts.read_text(encoding="utf-8")
+    assert discord_fix.BLOCK_BEGIN in txt
+    discord_fix.disable(tmp_path)
+    assert hosts.is_file()
+
+
+def test_stale_managed_comments_are_cleaned(tmp_path, monkeypatch):
+    hosts = _setup(tmp_path, monkeypatch)
+    with open(hosts, "a", encoding="utf-8") as f:
+        f.write("\n# temporary workaround; disable via Zapret2GUI\n"
+                "# temporary workaround; disable via Zapret2GUI\n")
+    discord_fix.enable(tmp_path, ip="23.227.38.5")
+    txt = hosts.read_text(encoding="utf-8")
+    assert txt.count("# temporary workaround; disable via Zapret2GUI") == 1
+    discord_fix.disable(tmp_path)
+    txt = hosts.read_text(encoding="utf-8")
+    assert "temporary workaround" not in txt

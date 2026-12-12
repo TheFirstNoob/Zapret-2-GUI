@@ -85,6 +85,10 @@ NRPT_ZONES = [
 
 BLOCK_BEGIN = "# >>> Zapret2GUI DiscordFix >>>"
 BLOCK_END = "# <<< Zapret2GUI DiscordFix <<<"
+MANAGED_COMMENTS = (
+    "# temporary workaround; disable via Zapret2GUI",
+    "# static hosts fallback; disable via Zapret2GUI",
+)
 
 
 class DiscordFixError(RuntimeError):
@@ -258,20 +262,11 @@ def _write_hosts_static(mapping: dict[str, str]) -> list[str]:
 
     Возвращает удалённые строки, чтобы disable мог их восстановить.
     """
-    lines = _read_hosts()
+    lines = _strip_managed_lines(_read_hosts())
     out: list[str] = []
     removed: list[str] = []
-    skip = False
     for line in lines:
         s = line.strip()
-        if s == BLOCK_BEGIN:
-            skip = True
-            continue
-        if s == BLOCK_END:
-            skip = False
-            continue
-        if skip:
-            continue
         parts = s.split()
         if (s and not s.startswith("#") and len(parts) >= 2
                 and any(h.lower() in mapping for h in parts[1:])):
@@ -324,8 +319,33 @@ def _restore_hosts_removed(removed: list[str]) -> None:
 def _read_hosts() -> list[str]:
     try:
         return HOSTS_PATH.read_text(encoding="utf-8-sig", errors="replace").splitlines()
+    except FileNotFoundError:
+        # Windows can run without a hosts file; treat it as empty and create it on write.
+        return []
     except OSError as e:
         raise DiscordFixError(f"не удалось прочитать hosts: {e}") from e
+
+
+def _strip_managed_lines(lines: list[str]) -> list[str]:
+    """Drop our block and stale marker comments, collapsing blank runs."""
+    out: list[str] = []
+    skip = False
+    for line in lines:
+        s = line.strip()
+        if s == BLOCK_BEGIN:
+            skip = True
+            continue
+        if s == BLOCK_END:
+            skip = False
+            continue
+        if skip or s in MANAGED_COMMENTS:
+            continue
+        if not s and out and not out[-1].strip():
+            continue
+        out.append(line)
+    while out and not out[-1].strip():
+        out.pop()
+    return out
 
 
 def _host_matches(name: str) -> bool:
@@ -409,23 +429,14 @@ def _nrpt_count() -> int:
 
 
 def _write_hosts(ip: str) -> list[str]:
-    lines = _read_hosts()
+    lines = _strip_managed_lines(_read_hosts())
     # backup делает apply; здесь только чистим и пишем. Возвращаем удалённые
     # пользовательские строки, чтобы disable() вернул их (раньше полный режим
     # терял ручные пины Discord в hosts).
     removed: list[str] = []
     out = []
-    skip = False
     for line in lines:
         s = line.strip()
-        if s == BLOCK_BEGIN:
-            skip = True
-            continue
-        if s == BLOCK_END:
-            skip = False
-            continue
-        if skip:
-            continue
         parts = s.split()
         if s and not s.startswith("#") and len(parts) >= 2 and any(_host_matches(h) for h in parts[1:]):
             removed.append(line)
@@ -955,19 +966,8 @@ def disable(root: Path) -> dict:
     except DiscordFixError:
         pass
     try:
-        lines = _read_hosts()
-        out, skip = [], False
-        for line in lines:
-            s = line.strip()
-            if s == BLOCK_BEGIN:
-                skip = True
-                continue
-            if s == BLOCK_END:
-                skip = False
-                continue
-            if not skip:
-                out.append(line)
-        HOSTS_PATH.write_text("\n".join(out).rstrip() + "\n", encoding="utf-8")
+        lines = _strip_managed_lines(_read_hosts())
+        HOSTS_PATH.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")
     except OSError as e:
         raise DiscordFixError(f"не удалось очистить hosts: {e}") from e
     _restore_hosts_removed(list(st.get("removed_hosts_lines") or []))
