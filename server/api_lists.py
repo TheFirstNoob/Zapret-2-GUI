@@ -74,7 +74,8 @@ def get_list(ctx: AppContext, filename: str) -> dict:
         # errors=replace: ANSI/битый файл не должен давать HTTP 500 и
         # оставлять вкладку списков пустой.
         try:
-            content = path.read_text(encoding="utf-8-sig", errors="replace")
+            from core.list_health import read_list_text
+            content = read_list_text(path)
         except OSError as e:
             return {"status": "error", "message": f"Не удалось прочитать список: {e}"}
     return {"status": "ok", "content": content}

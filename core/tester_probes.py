@@ -132,6 +132,7 @@ def _expire_inflight(key: str, event: threading.Event) -> None:
         if _RESOLVE_EVENTS.get(key) is event:
             _RESOLVE_INFLIGHT.pop(key, None)
             _RESOLVE_EVENTS.pop(key, None)
+            _RESOLVE_LOCK.notify_all()
     event.set()
 
 

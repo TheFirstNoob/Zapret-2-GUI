@@ -219,8 +219,7 @@ def _dedupe_unlocked(root: Path) -> dict:
         if not path.exists():
             continue
         try:
-            lines = path.read_text(encoding="utf-8-sig",
-                                   errors="replace").splitlines()
+            lines = read_list_text(path).splitlines()
         except OSError:
             continue
         out, seen, n_removed = [], set(), 0
@@ -249,8 +248,7 @@ def _append_entry(path: Path, entry: str) -> None:
     содержимое было нечем.
     """
     try:
-        text = (path.read_text(encoding="utf-8-sig", errors="replace")
-                if path.exists() else "")
+        text = read_list_text(path) if path.exists() else ""
     except OSError:
         text = ""
     if text and not text.endswith("\n"):
@@ -263,8 +261,7 @@ def _remove_entry(path: Path, entry: str) -> bool:
     if not path.exists():
         return False
     try:
-        lines = path.read_text(encoding="utf-8-sig",
-                               errors="replace").splitlines()
+        lines = read_list_text(path).splitlines()
     except OSError:
         return False
     out, removed = [], False
@@ -329,6 +326,25 @@ def atomic_write_locked(path: Path, text: str) -> None:
         _atomic_write(Path(path), text)
 
 
+def read_list_text(path: Path) -> str:
+    """Read a user list without destroying a non-UTF-8 (CP1251) foreground.
+
+    Callers that rewrite a list (append/remove/dedupe) must not decode with
+    errors="replace": that permanently replaces Cyrillic comments with U+FFFD.
+    """
+    try:
+        raw = Path(path).read_bytes()
+    except OSError:
+        return ""
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        try:
+            return raw.decode("cp1251")
+        except UnicodeDecodeError:
+            return raw.decode("utf-8-sig", errors="replace")
+
+
 def append_lines(path: Path, lines: list[str]) -> None:
     """Атомарно дописать строки в конец файла (CDN-правки, «В обход» батчем).
 
@@ -336,8 +352,7 @@ def append_lines(path: Path, lines: list[str]) -> None:
     списка из GUI теряла правку (аудит 2026-10)."""
     with _LIST_LOCK:
         try:
-            text = (path.read_text(encoding="utf-8-sig", errors="replace")
-                    if path.exists() else "")
+            text = read_list_text(path) if path.exists() else ""
         except OSError:
             text = ""
         if text and not text.endswith("\n"):

@@ -163,6 +163,16 @@ def _tcp_in_values(args: list[str]) -> list[str]:
     return values
 
 
+def _tcp_out_values(args: list[str]) -> list[str]:
+    values = []
+    for i, arg in enumerate(args):
+        if arg == "--wf-tcp-out" and i + 1 < len(args):
+            values.append(args[i + 1])
+        elif arg.startswith("--wf-tcp-out="):
+            values.append(arg.split("=", 1)[1])
+    return values
+
+
 @pytest.mark.parametrize("preset", RELEASE_PRESETS, ids=lambda p: p)
 def test_on_keeps_inbound_capture_unchanged(preset):
     """winws2 auto-captures SYN/FIN/RST; WS must not add full inbound capture."""
@@ -170,6 +180,10 @@ def test_on_keeps_inbound_capture_unchanged(preset):
     off, _ = args_golden._build({"preset": preset_path, "youtube_ws_segment": False})
     on, _ = args_golden._build({"preset": preset_path, "youtube_ws_segment": True})
     assert _tcp_in_values(on) == _tcp_in_values(off)
+    assert _tcp_out_values(on) == _tcp_out_values(off)
+    if not any(arg.startswith("--wf-tcp-empty") for arg in on):
+        raw = [arg for arg in on if arg.startswith("--wf-raw-filter=")]
+        assert raw and "tcp.Syn" in raw[-1]
 
 
 def test_on_keeps_existing_inbound_ports_unchanged(tmp_path):
