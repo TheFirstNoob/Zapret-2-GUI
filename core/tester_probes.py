@@ -135,6 +135,23 @@ def _expire_inflight(key: str, event: threading.Event) -> None:
     event.set()
 
 
+def _finish_resolve(key: str, waiter: threading.Event, ips: list[str]) -> None:
+    """Publish a result only while this waiter is still the current owner.
+
+    A worker that outlived its TTL must not clobber the cache or event of a
+    newer resolve for the same domain.
+    """
+    with _RESOLVE_LOCK:
+        if _RESOLVE_EVENTS.get(key) is not waiter:
+            return
+        _RESOLVE_CACHE[key] = (time.monotonic(), list(ips))
+        _RESOLVE_INFLIGHT.pop(key, None)
+        event = _RESOLVE_EVENTS.pop(key, None)
+        _RESOLVE_LOCK.notify_all()
+    if event is not None:
+        event.set()
+
+
 def _fresh_cached(key: str, now: float) -> list[str] | None:
     cached = _RESOLVE_CACHE.get(key)
     if not cached:
@@ -193,12 +210,12 @@ def resolve_ips(domain: str, timeout: float = 2.0) -> list[str]:
     box: dict = {}
 
     def _worker() -> None:
-        event = None
-        timer = threading.Timer(_RESOLVE_INFLIGHT_TTL, _expire_inflight,
-                                args=(key, waiter))
-        timer.daemon = True
-        timer.start()
+        timer = None
         try:
+            timer = threading.Timer(_RESOLVE_INFLIGHT_TTL, _expire_inflight,
+                                    args=(key, waiter))
+            timer.daemon = True
+            timer.start()
             box["ips"] = sorted({addr[4][0] for addr in
                                  socket.getaddrinfo(key, None,
                                                     socket.AF_INET,
@@ -207,15 +224,12 @@ def resolve_ips(domain: str, timeout: float = 2.0) -> list[str]:
         except Exception:  # noqa: BLE001 - резолв не должен течь inflight
             box["ips"] = []
         finally:
-            timer.cancel()
-            ips = list(box.get("ips") or [])
-            with _RESOLVE_LOCK:
-                _RESOLVE_CACHE[key] = (time.monotonic(), ips)
-                _RESOLVE_INFLIGHT.pop(key, None)
-                event = _RESOLVE_EVENTS.pop(key, None)
-                _RESOLVE_LOCK.notify_all()
-            if event is not None:
-                event.set()
+            if timer is not None:
+                try:
+                    timer.cancel()
+                except Exception:  # noqa: BLE001
+                    pass
+            _finish_resolve(key, waiter, list(box.get("ips") or []))
 
     th = threading.Thread(target=_worker, daemon=True)
     try:

@@ -156,7 +156,12 @@ def normalize_user_lists() -> None:
         try:
             if not path.exists():
                 continue
-            decoded = path.read_bytes().decode("utf-8", errors="replace")
+            try:
+                decoded = path.read_bytes().decode("utf-8")
+            except UnicodeDecodeError:
+                # Не перекодируем чужую кодировку (например CP1251 из
+                # «Блокнота»): replace + запись UTF-8 терял бы символы.
+                continue
             cleaned = _clean_list_text(decoded)
             if cleaned != decoded:
                 # Тот же атомарный путь, что у редактора: нормализация идёт

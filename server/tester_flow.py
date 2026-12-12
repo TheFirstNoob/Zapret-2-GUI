@@ -212,6 +212,7 @@ def _restore_protection_after_naked_status(
                 autohostlist=cfg.autohostlist,
                 ipset_catchall=cfg.ipset_catchall,
                 discord_alt=cfg.discord_alt,
+                youtube_ws_segment=bool(getattr(cfg, "youtube_ws_segment", False)),
             )
             return (ok, f"Zapret 2 восстановлен (пресет {profile})" if ok
                     else f"Не удалось восстановить Zapret 2: {msg}")

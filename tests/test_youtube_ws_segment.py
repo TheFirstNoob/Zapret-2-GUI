@@ -153,31 +153,33 @@ def test_update_service_compare_uses_saved_flag(tmp_path, monkeypatch):
     assert api_update.STATE.updater_state["error"] is None
     assert seen.get("youtube_ws_segment") is True
 
-def _tcp_in_positions(args: list[str]) -> list[int]:
-    return [i for i, arg in enumerate(args)
-            if arg == "--wf-tcp-in" or arg.startswith("--wf-tcp-in=")]
+def _tcp_in_values(args: list[str]) -> list[str]:
+    values = []
+    for i, arg in enumerate(args):
+        if arg == "--wf-tcp-in" and i + 1 < len(args):
+            values.append(args[i + 1])
+        elif arg.startswith("--wf-tcp-in="):
+            values.append(arg.split("=", 1)[1])
+    return values
 
 
 @pytest.mark.parametrize("preset", RELEASE_PRESETS, ids=lambda p: p)
-def test_on_captures_inbound_tcp_for_wssize(preset):
-    """wssize_compensate needs incoming SYN-ACK; without wf-tcp-in it is dead."""
+def test_on_keeps_inbound_capture_unchanged(preset):
+    """winws2 auto-captures SYN/FIN/RST; WS must not add full inbound capture."""
     preset_path = ROOT / "presets" / f"{preset}.txt"
+    off, _ = args_golden._build({"preset": preset_path, "youtube_ws_segment": False})
     on, _ = args_golden._build({"preset": preset_path, "youtube_ws_segment": True})
-    positions = _tcp_in_positions(on)
-    assert len(positions) == 1, on
-    idx = positions[0]
-    value = (on[idx + 1] if on[idx] == "--wf-tcp-in"
-             else on[idx].split("=", 1)[1])
-    assert "443" in value.split(","), (preset, value)
+    assert _tcp_in_values(on) == _tcp_in_values(off)
 
-def test_on_merges_existing_inbound_ports(tmp_path):
+
+def test_on_keeps_existing_inbound_ports_unchanged(tmp_path):
     preset = tmp_path / "custom.txt"
     preset.write_text(
         "--wf-tcp-out\n443\n--wf-tcp-in\n80\n"
         "--lua-init\n@lua/zapret-lib.lua\n\n"
         "--name=stock\n--filter-tcp=443\n--lua-desync=pass\n",
         encoding="utf-8")
+    off, _ = args_golden._build({"preset": preset, "youtube_ws_segment": False})
     on, _ = args_golden._build({"preset": preset, "youtube_ws_segment": True})
-    idx = on.index("--wf-tcp-in")
-    assert on[idx + 1] == "80,443"
+    assert _tcp_in_values(on) == _tcp_in_values(off) == ["80"]
     assert on.count("--wf-tcp-in") == 1
