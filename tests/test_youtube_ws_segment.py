@@ -11,8 +11,8 @@ from tools import args_golden
 
 ROOT = Path(__file__).resolve().parents[1]
 WS_ACTION = "--lua-desync=wssize:wsize=1:scale=1"
-RAW = "(!tcp or tcp.Syn or tcp.Rst or tcp.Fin or tcp.PayloadLength>0" \
-      " or (outbound and tcp.Ack and tcp.DstPort==443))"
+RAW = "!tcp or tcp.Syn or tcp.Rst or tcp.Fin or tcp.PayloadLength>0" \
+      " or (outbound and tcp.Ack and tcp.DstPort==443)"
 
 
 def test_youtube_ws_config_default_and_types(tmp_path):
@@ -76,8 +76,10 @@ def test_on_merges_existing_raw_filter_without_duplicates(tmp_path, kind):
     preset.write_text(raw_args + (ROOT / "presets" / preset.name).read_text(encoding="utf-8"),
                       encoding="utf-8")
     actual, _ = args_golden._build({"preset": preset, "youtube_ws_segment": True})
-    expect = predicate if kind == "already-empty" else f"({predicate}) and {RAW}"
-    assert [arg for arg in actual if arg.startswith("--wf-raw-filter")] == [f"--wf-raw-filter={expect}"]
+    # 1.0.9 semantics: keep the user's raw filter untouched, never append
+    # the old OR-override predicate (it would be ANDed and kill capture).
+    assert not any("outbound and tcp.Ack" in arg for arg in actual)
+    assert any("not loopback" in arg or "raw.txt" in arg for arg in actual)
     assert [arg for arg in actual if arg.startswith("--wf-tcp-empty")] == ["--wf-tcp-empty=1"]
 
 

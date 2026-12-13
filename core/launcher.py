@@ -412,29 +412,20 @@ def _normalize_fake_blob(fake_blob: object) -> str:
     return ""
 
 
-_YOUTUBE_WS_ACK_FILTER = (
-    "(!tcp or tcp.Syn or tcp.Rst or tcp.Fin or tcp.PayloadLength>0"
-    " or (outbound and tcp.Ack and tcp.DstPort==443))"
-)
+# 1.0.9 changed --wf-raw-filter to a partial filter combined by AND with the
+# full filter. The old OR-override predicate excluded everything the base
+# filter needed, so the WS segment no longer adds its own raw filter.
 
 
 def _with_youtube_ws_segment(tokens: list[str], lua_dir: Path, lists_dir: Path,
                             blobs_dir: Path) -> list[str]:
     """Add the opt-in Googlevideo profile before any stock one."""
     base: list[str] = []
-    raw_filter = ""
-    tcp_empty = False
-    source = iter(tokens)
-    for token in source:
-        option, sep, value = token.partition("=")
-        if option == "--wf-raw-filter":
-            # winws2 uses the last occurrence; retain its effective predicate.
-            raw_filter = value if sep else next(source, "")
-            if not raw_filter or raw_filter.startswith("--"):
-                raise ValueError("Не задано значение --wf-raw-filter")
-        elif option == "--wf-tcp-empty":
-            tcp_empty = not sep or value == "1"
-        elif option != "--ipcache-hostname":
+    for token in tokens:
+        option = token.partition("=")[0]
+        if option == "--wf-tcp-empty":
+            continue
+        if option != "--ipcache-hostname":
             base.append(token)
 
     first_profile = next((i for i, token in enumerate(base)
@@ -456,13 +447,6 @@ def _with_youtube_ws_segment(tokens: list[str], lua_dir: Path, lists_dir: Path,
         blob = Path(blobs_dir) / "tls_clienthello_www_google_com.bin"
         if blob.is_file():
             extra += ["--blob", f"google_tls:@{blob}"]
-    if not tcp_empty:
-        if raw_filter.startswith("@"):
-            # @conf expects each argument on one line, unlike a filter file.
-            raw_filter = " ".join(Path(raw_filter[1:]).read_text(encoding="utf-8-sig").split())
-        raw_filter = f"({raw_filter}) and {_YOUTUBE_WS_ACK_FILTER}" if raw_filter else _YOUTUBE_WS_ACK_FILTER
-    if raw_filter:
-        extra.append(f"--wf-raw-filter={raw_filter}")
     lua_path = rf"@{lua_dir}\wssize-compensate.lua"
     lua_init = f"--lua-init={lua_path}"
     if lua_init not in base and lua_path not in base:
