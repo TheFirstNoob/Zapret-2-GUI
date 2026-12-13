@@ -442,6 +442,14 @@ def _launch(browser: str, profile: Path, force_hosts: list[str]) -> tuple[subpro
     return proc, port
 
 
+def _ps_like_escape(value: str) -> str:
+    """Literal path for PowerShell -like (escape wildcard metacharacters)."""
+    out = []
+    for ch in value:
+        out.append({"*": "[*]", "?": "[?]", "[": "[[]", "]": "[]]"}.get(ch, ch))
+    return "".join(out)
+
+
 def _kill_tree(proc: Optional[subprocess.Popen], profile: Path) -> None:
     if proc is not None:
         try:
@@ -453,8 +461,9 @@ def _kill_tree(proc: Optional[subprocess.Popen], profile: Path) -> None:
             except Exception:  # noqa: BLE001
                 pass
     # дети после terminate: только по владельцу профиля, не по имени вслепую.
-    # Апостроф в пути (C:\Users\O'Brien) иначе ломает PowerShell-строку.
-    ps_profile = str(profile).replace("'", "''")
+    # Апостроф в пути (C:\Users\O'Brien) ломает PowerShell-строку, а [ ] * ?
+    # в пути - это wildcard-синтаксис -like: экранируем оба слоя.
+    ps_profile = _ps_like_escape(str(profile).replace("'", "''"))
     try:
         subprocess.run(
             ["powershell", "-NoProfile", "-NonInteractive", "-Command",

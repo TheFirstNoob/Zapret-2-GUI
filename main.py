@@ -456,13 +456,74 @@ def _webview2_version_supported(version: str) -> bool:
     return major >= _WEBVIEW2_MIN_MAJOR
 
 
-def _webview2_runtime_version() -> str:
-    """Версия Evergreen/Fixed WebView2 или пустая строка.
+def _version_key(version: str) -> tuple:
+    """Numeric dotted version key for max(); non-numeric parts sort as 0."""
+    parts = []
+    for part in str(version or "").split("."):
+        try:
+            parts.append(int(part))
+        except (TypeError, ValueError):
+            parts.append(0)
+    return tuple(parts)
 
-    pywebview при отсутствии Runtime уходит в MSHTML/IE и даёт белый экран,
-    поэтому проверяем установку до импорта webview. Registry - основной
-    признак; env/Program Files - Fixed Version Runtime.
-    """
+
+def _pick_newest_version(versions: list[str]) -> str:
+    """Highest installed WebView2 pv, not the first registry value."""
+    return max(versions, key=_version_key) if versions else ""
+
+
+def _file_version(path: Path) -> str:
+    """Windows file version (four components) or empty string."""
+    if os.name != "nt":
+        return ""
+    try:
+        import ctypes
+        from ctypes import wintypes
+        version = ctypes.WinDLL("version", use_last_error=True)
+        version.GetFileVersionInfoSizeW.argtypes = [
+            wintypes.LPCWSTR, ctypes.POINTER(wintypes.DWORD)]
+        version.GetFileVersionInfoSizeW.restype = wintypes.DWORD
+        version.GetFileVersionInfoW.argtypes = [
+            wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p]
+        version.GetFileVersionInfoW.restype = wintypes.BOOL
+        version.VerQueryValueW.argtypes = [
+            ctypes.c_void_p, wintypes.LPCWSTR,
+            ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(wintypes.UINT)]
+        version.VerQueryValueW.restype = wintypes.BOOL
+        dummy = wintypes.DWORD()
+        size = version.GetFileVersionInfoSizeW(str(path), ctypes.byref(dummy))
+        if not size:
+            return ""
+        buf = ctypes.create_string_buffer(size)
+        if not version.GetFileVersionInfoW(str(path), 0, size, buf):
+            return ""
+        ptr = ctypes.c_void_p()
+        length = wintypes.UINT()
+        if not version.VerQueryValueW(buf, "\\",
+                                      ctypes.byref(ptr), ctypes.byref(length)):
+            return ""
+        class _Fixed(ctypes.Structure):
+            _fields_ = [
+                ("signature", wintypes.DWORD), ("struc_version", wintypes.DWORD),
+                ("file_version_ms", wintypes.DWORD),
+                ("file_version_ls", wintypes.DWORD),
+                ("product_version_ms", wintypes.DWORD),
+                ("product_version_ls", wintypes.DWORD),
+                ("file_flags_mask", wintypes.DWORD),
+                ("file_flags", wintypes.DWORD),
+                ("file_os", wintypes.DWORD), ("file_type", wintypes.DWORD),
+                ("file_subtype", wintypes.DWORD), ("file_date_ms", wintypes.DWORD),
+                ("file_date_ls", wintypes.DWORD),
+            ]
+        info = ctypes.cast(ptr, ctypes.POINTER(_Fixed)).contents
+        ms, ls = info.file_version_ms, info.file_version_ls
+        return f"{ms >> 16}.{ms & 0xFFFF}.{ls >> 16}.{ls & 0xFFFF}"
+    except Exception:  # noqa: BLE001 - version lookup must be fail-open
+        return ""
+
+
+def _webview2_registry_versions() -> list[str]:
+    versions: list[str] = []
     try:
         import winreg
         paths = (
@@ -478,18 +539,55 @@ def _webview2_runtime_version() -> str:
                 with winreg.OpenKey(hive, sub) as key:
                     pv, _ = winreg.QueryValueEx(key, "pv")
                     if pv and str(pv) not in ("0.0.0.0", "0.0.0"):
-                        return str(pv)
+                        versions.append(str(pv))
             except OSError:
                 continue
     except Exception:  # noqa: BLE001 - preflight не должен ронять запуск
         pass
+    return versions
+
+
+def _webview2_dir_version(base: Path) -> str:
+    """Evergreen Application\\<version>\\msedgewebview2.exe -> newest version."""
+    app = Path(base) / "Microsoft" / "EdgeWebView" / "Application"
+    best = ""
+    try:
+        children = list(app.iterdir())
+    except OSError:
+        return ""
+    for child in children:
+        exe = child / "msedgewebview2.exe"
+        if not exe.is_file():
+            continue
+        version = _file_version(exe)
+        if version and _version_key(version) > _version_key(best):
+            best = version
+    return best
+
+
+def _webview2_runtime_version() -> str:
+    """Версия Evergreen/Fixed WebView2 или пустая строка.
+
+    pywebview при отсутствии Runtime уходит в MSHTML/IE и даёт белый экран,
+    поэтому проверяем установку до импорта webview. Registry - основной
+    признак; env/Program Files - Fixed Version Runtime.
+    """
+    newest = _pick_newest_version(_webview2_registry_versions())
+    if newest:
+        return newest
     runtime_dir = os.environ.get("WEBVIEW2_BROWSER_EXECUTABLE_FOLDER", "")
     if runtime_dir and Path(runtime_dir).is_dir():
-        return "env"
+        exe = Path(runtime_dir) / "msedgewebview2.exe"
+        version = _file_version(exe) if exe.is_file() else ""
+        return version or "env"
     for base in (os.environ.get("ProgramFiles(x86)"),
                  os.environ.get("ProgramFiles")):
-        if base and (Path(base) / "Microsoft" / "EdgeWebView" /
-                     "Application").is_dir():
+        if not base:
+            continue
+        version = _webview2_dir_version(Path(base))
+        if version:
+            return version
+        if (Path(base) / "Microsoft" / "EdgeWebView" / "Application").is_dir():
             return "dir"
     return ""
 
