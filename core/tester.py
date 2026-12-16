@@ -101,7 +101,8 @@ class Zapret2Tester:
                      fake_blob: str = "", discord_alt: bool = False,
                      ipset_include_file: Optional[Path] = None,
                      preset_path: Optional[Path] = None,
-                     youtube_ws_segment: bool = False) -> bool:
+                     youtube_ws_segment: bool = False,
+                     youtube_ws_fixer: bool = False) -> bool:
         exe_path = self.bin_dir / "winws2.exe"
         if not exe_path.exists():
             exe_path = self.root_dir / "winws2.exe"
@@ -122,7 +123,8 @@ class Zapret2Tester:
                                       ipset_catchall=ipset_catchall, fake_blob=fake_blob,
                                       discord_alt=discord_alt,
                                       ipset_include_file=ipset_include_file,
-                                      youtube_ws_segment=youtube_ws_segment)
+                                      youtube_ws_segment=youtube_ws_segment,
+                                      youtube_ws_fixer=youtube_ws_fixer)
         # ts-fooling-стратегии требуют включённых timestamps в ОС: без этого
         # тест ложно валится, если служба ни разу не запускалась (кэш внутри).
         try:
@@ -171,7 +173,7 @@ class Zapret2Tester:
         (одинаковая батарея). Имя параметра - историческое (аудит 2026-10)."""
         return list(TEST_HOSTS)
 
-    def _setup_profile(self, profile: str, progress_cb, _logged_progress, ipset_catchall: bool = False, discord_alt: bool = False, ipset_include_file: Optional[Path] = None, youtube_ws_segment: bool = False) -> tuple[str, str, str, float]:
+    def _setup_profile(self, profile: str, progress_cb, _logged_progress, ipset_catchall: bool = False, discord_alt: bool = False, ipset_include_file: Optional[Path] = None, youtube_ws_segment: bool = False, youtube_ws_fixer: bool = False) -> tuple[str, str, str, float]:
         """Запустить winws2 для пресета, измерить RTT, пробить хоп ТСПУ.
         Возвращает (profile_name, provider_hop, provider_ip, timeout);
         при сбое запуска - raise _TestAbort с результатом-ошибкой."""
@@ -189,7 +191,8 @@ class Zapret2Tester:
         if not self._run_profile(profile_name, ipset_catchall,
                                  discord_alt=discord_alt,
                                  ipset_include_file=ipset_include_file,
-                                 youtube_ws_segment=youtube_ws_segment):
+                                 youtube_ws_segment=youtube_ws_segment,
+                                 youtube_ws_fixer=youtube_ws_fixer):
             # диагностика «у друга не запускается»: точные пути и реальный
             # stderr - и в лог сессии, и в текст ошибки для UI (F3 2026-11-15).
             sink = ""
@@ -291,6 +294,7 @@ class Zapret2Tester:
         ipset_catchall: bool = False,
         discord_alt: bool = False,
         youtube_ws_segment: bool = False,
+        youtube_ws_fixer: bool = False,
     ) -> ProfileTestResult:
         self._ensure_winws2_dead()
 
@@ -311,7 +315,8 @@ class Zapret2Tester:
                                         error=_foreign)]))
             profile_name, provider_hop, provider_ip, _ = self._setup_profile(
                 profile, progress_cb, _logged_progress, ipset_catchall,
-                discord_alt=discord_alt, youtube_ws_segment=youtube_ws_segment)
+                discord_alt=discord_alt, youtube_ws_segment=youtube_ws_segment,
+                youtube_ws_fixer=youtube_ws_fixer)
         except _TestAbort as e:
             # Диагностика «не запускается у пользователя»: причина аборт
             # пишется в test_session.log (попадает в ZIP-отчёт)
@@ -379,7 +384,8 @@ class Zapret2Tester:
     def scan_cdn_recommendations(self, progress_cb, result_cb=None, naked_check: bool = True,
                                  ipset_mode: bool = False, ab_ipset: bool = True,
                                  profile_name: str = "default",
-                                 youtube_ws_segment: bool = False) -> CdnScanResult:
+                                 youtube_ws_segment: bool = False,
+                                 youtube_ws_fixer: bool = False) -> CdnScanResult:
         """CDN-стабилизация: вердикты по CDN-хостам для полу-автономного ведения списков.
 
         Три фазы: (1) CDN-батарея (Alive + TCP16-20) под защитой; (2) для
@@ -432,7 +438,8 @@ class Zapret2Tester:
                 self._ensure_winws2_dead()
                 if (self._run_profile(
                         profile_name, ipset_catchall=not ipset_mode,
-                        youtube_ws_segment=youtube_ws_segment)
+                        youtube_ws_segment=youtube_ws_segment,
+                        youtube_ws_fixer=youtube_ws_fixer)
                         and self._any_winws2_running()):
                     result.ab_done = True
                     battery2 = self._run_domain_tests(CDN_HOSTS, concurrency=15,

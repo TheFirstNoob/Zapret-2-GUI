@@ -418,7 +418,7 @@ def _normalize_fake_blob(fake_blob: object) -> str:
 
 
 def _with_youtube_ws_segment(tokens: list[str], lua_dir: Path, lists_dir: Path,
-                            blobs_dir: Path) -> list[str]:
+                            blobs_dir: Path, fixer: bool = False) -> list[str]:
     """Add the opt-in Googlevideo profile before any stock one."""
     base: list[str] = []
     for token in tokens:
@@ -447,19 +447,30 @@ def _with_youtube_ws_segment(tokens: list[str], lua_dir: Path, lists_dir: Path,
         blob = Path(blobs_dir) / "tls_clienthello_www_google_com.bin"
         if blob.is_file():
             extra += ["--blob", f"google_tls:@{blob}"]
-    lua_path = rf"@{lua_dir}\wssize-compensate.lua"
-    lua_init = f"--lua-init={lua_path}"
-    if lua_init not in base and lua_path not in base:
-        extra.append(lua_init)
+    if not fixer:
+        # Legacy-режим (по умолчанию): вендоренный compensate + wssize.
+        lua_path = rf"@{lua_dir}\wssize-compensate.lua"
+        lua_init = f"--lua-init={lua_path}"
+        if lua_init not in base and lua_path not in base:
+            extra.append(lua_init)
 
     extra += ["--name=googlevideo-wssize-test", "--filter-tcp=443",
               "--hostlist-domains=googlevideo.com"]
     if (lists_dir / "list-exclude-user.txt").is_file():
         # Separate tokens avoid injecting the user/game include union here.
         extra += ["--hostlist-exclude", rf"{lists_dir}\list-exclude-user.txt"]
+    if fixer:
+        # 1.0.9 stock fixer: без compensate, окно возвращается после cutoff.
+        extra += [
+            "--payload=all", "--in-range=-s1", "--in-range=x",
+            "--lua-desync=wssize_fixer:wsize=1:scale=1",
+        ]
+    else:
+        extra += [
+            "--payload=all", "--in-range=-s1", "--lua-desync=wssize_compensate",
+            "--in-range=x", "--lua-desync=wssize:wsize=1:scale=1",
+        ]
     extra += [
-        "--payload=all", "--in-range=-s1", "--lua-desync=wssize_compensate",
-        "--in-range=x", "--lua-desync=wssize:wsize=1:scale=1",
         "--out-range=-d10", "--payload=tls_client_hello",
         "--lua-desync=fake:blob=google_tls:tcp_ts=-1000:repeats=6",
         "--lua-desync=multisplit:pos=1,midsld:seqovl=681:seqovl_pattern=google_tls",
@@ -485,6 +496,7 @@ def build_args_from_preset(
     discord_alt: bool = False,
     ipset_include_file: Optional[Path] = None,
     youtube_ws_segment: bool = False,
+    youtube_ws_fixer: bool = False,
 ) -> list[str]:
     """Читает .txt пресет и возвращает токены командной строки.
 
@@ -539,7 +551,8 @@ def build_args_from_preset(
     if youtube_ws_segment is True:
         # Toggle работает со всеми штатными пресетами: у них одинаковые
         # глобальные wf-tcp-out (443) и объявления блобов/lua.
-        tokens = _with_youtube_ws_segment(tokens, lua_dir, lists_dir, blobs_dir)
+        tokens = _with_youtube_ws_segment(tokens, lua_dir, lists_dir, blobs_dir,
+                                            fixer=youtube_ws_fixer is True)
     ctx = args_transforms.ArgsCtx(
         root_dir=root_dir, lua_dir=lua_dir, blobs_dir=blobs_dir,
         lists_dir=lists_dir, windivert_dir=windivert_dir,

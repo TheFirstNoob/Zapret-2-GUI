@@ -175,7 +175,7 @@ def test_sweep_cancel_keeps_partial_profile(monkeypatch):
 
         def test_profile(self, profile, progress_cb, tier="critical",
                          result_cb=None, ipset_catchall=False, discord_alt=False,
-                         youtube_ws_segment=False):
+                         youtube_ws_segment=False, youtube_ws_fixer=False):
             if profile == "default":
                 return ProfileTestResult(
                     profile_name=profile,

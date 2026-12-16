@@ -33,6 +33,7 @@ class AppConfig:
     dns_reserve_primary: str = "1.1.1.1"
     dns_reserve_secondary: str = "1.0.0.1"
     youtube_ws_segment: bool = False
+    youtube_ws_fixer: bool = False      # True = stock wssize_fixer 1.0.9; False = legacy compensate
 
 
 DEFAULT_PROFILE = "default"
@@ -46,6 +47,7 @@ VOICE_MODES = ("off", "fake", "udplen")
 _BOOL_FIELDS = frozenset({
     "discord_voice", "winws2_debug", "autohostlist", "ipset_catchall",
     "discord_alt", "tour_done", "notice_done", "youtube_ws_segment",
+    "youtube_ws_fixer",
 })
 # Строковые поля: не-строка (int/list/None из ручной правки или импорта
 # настроек) откатывается на дефолт поля, а не роняет build_args

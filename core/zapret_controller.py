@@ -56,7 +56,7 @@ class ZapretController:
         return None
 
     def start(self, profile: str, game_filter_mode: str = "off", discord_voice: bool = False, discord_voice_mode: str = "", winws2_debug: bool = False, autohostlist: bool = False, ipset_catchall: bool = False, fake_blob: str = "", discord_alt: bool = False,
-              youtube_ws_segment: bool = False) -> tuple[bool, str]:
+              youtube_ws_segment: bool = False, youtube_ws_fixer: bool = False) -> tuple[bool, str]:
         """Запустить профиль; last_profile сохраняет вызывающий (API/UI)."""
         if not isinstance(profile, str):
             return False, "Profile must be a preset name string"
@@ -84,6 +84,7 @@ class ZapretController:
             fake_blob=fake_blob,
             discord_alt=discord_alt,
             youtube_ws_segment=youtube_ws_segment,
+            youtube_ws_fixer=youtube_ws_fixer,
         )
 
         # Валидация ДО остановки текущего запуска: провал проверки не должен

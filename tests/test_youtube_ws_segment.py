@@ -199,3 +199,65 @@ def test_on_keeps_existing_inbound_ports_unchanged(tmp_path):
     on, _ = args_golden._build({"preset": preset, "youtube_ws_segment": True})
     assert _tcp_in_values(on) == _tcp_in_values(off) == ["80"]
     assert on.count("--wf-tcp-in") == 1
+
+FIXER_ACTION = "--lua-desync=wssize_fixer:wsize=1:scale=1"
+
+
+def test_ws_fixer_mode_selects_stock_action_only_when_opted_in():
+    default = ROOT / "presets" / "default.txt"
+    legacy, _ = args_golden._build({"preset": default, "youtube_ws_segment": True})
+    fixer, _ = args_golden._build({"preset": default, "youtube_ws_segment": True,
+                                   "youtube_ws_fixer": True})
+    assert WS_ACTION in legacy and FIXER_ACTION not in legacy
+    assert "wssize-compensate.lua" in " ".join(legacy)
+    assert FIXER_ACTION in fixer and WS_ACTION not in fixer
+    assert "wssize-compensate.lua" not in " ".join(fixer)
+    # Без сегмента fixer-флаг игнорируется и golden не меняется.
+    off, _ = args_golden._build({"preset": default, "youtube_ws_segment": False,
+                                 "youtube_ws_fixer": True})
+    baseline, _ = args_golden._build({"preset": default})
+    assert launcher._conf_text(off) == launcher._conf_text(baseline)
+
+
+@pytest.mark.parametrize("preset", RELEASE_PRESETS, ids=lambda p: p)
+def test_ws_fixer_mode_for_every_release_preset(preset):
+    path = ROOT / "presets" / f"{preset}.txt"
+    tokens, _ = args_golden._build({"preset": path, "youtube_ws_segment": True,
+                                    "youtube_ws_fixer": True})
+    assert tokens.count(FIXER_ACTION) == 1
+    assert WS_ACTION not in tokens
+
+
+def test_config_api_persists_ws_fixer_flag(tmp_path, monkeypatch):
+    cm = config.ConfigManager(tmp_path)
+    monkeypatch.setattr(api_config, "get_config_manager", lambda: cm)
+    monkeypatch.setattr(api_config, "checkers_busy", lambda: None)
+    assert api_config.get_config(None)["config"]["youtube_ws_fixer"] is False
+    assert api_config.save_config(None, {"youtube_ws_fixer": "yes"})["status"] == "error"
+    assert api_config.save_config(None, {"youtube_ws_fixer": True})["status"] == "ok"
+    assert config.ConfigManager(tmp_path).load().youtube_ws_fixer is True
+    assert api_config.get_config(None)["config"]["youtube_ws_fixer"] is True
+    assert api_config.save_config(None, {"youtube_ws_fixer": False})["status"] == "ok"
+    assert config.ConfigManager(tmp_path).load().youtube_ws_fixer is False
+
+
+def test_service_args_pass_ws_fixer_mode(tmp_path, monkeypatch):
+    cm = config.ConfigManager(tmp_path)
+    assert cm.save(config.AppConfig(youtube_ws_segment=True, youtube_ws_fixer=True))
+    cm = config.ConfigManager(tmp_path)
+    exe = tmp_path / "bin" / "winws2.exe"
+    exe.parent.mkdir()
+    for name in (exe.name, "cygwin1.dll", "WinDivert.dll", "WinDivert64.sys"):
+        (exe.parent / name).touch()
+    presets = tmp_path / "presets"
+    presets.mkdir()
+    (presets / "default.txt").write_bytes((ROOT / "presets" / "default.txt").read_bytes())
+    monkeypatch.setattr(api_service, "get_config_manager", lambda: cm)
+    monkeypatch.setattr(api_service, "get_root_dir", lambda: tmp_path)
+    monkeypatch.setattr(api_service, "get_controller", lambda: SimpleNamespace(winws2_path=exe))
+    monkeypatch.setattr(api_service, "prepare_engine_environment", lambda *a, **k: None)
+    monkeypatch.setattr(api_service, "validate_args", lambda *a, **k: (True, ""))
+    on, error = api_service.prepare_service_args({})
+    assert not error and FIXER_ACTION in on and WS_ACTION not in on
+    legacy, error = api_service.prepare_service_args({"youtube_ws_fixer": False})
+    assert not error and WS_ACTION in legacy and FIXER_ACTION not in legacy

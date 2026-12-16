@@ -234,6 +234,7 @@ def _restart_after_edit(cfg, data: dict) -> tuple[bool, str]:
         ipset_catchall=cfg.ipset_catchall,
         discord_alt=cfg.discord_alt,
         youtube_ws_segment=getattr(cfg, "youtube_ws_segment", False),
+        youtube_ws_fixer=getattr(cfg, "youtube_ws_fixer", False),
     )
 
 

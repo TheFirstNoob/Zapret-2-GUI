@@ -213,6 +213,7 @@ def _restore_protection_after_naked_status(
                 ipset_catchall=cfg.ipset_catchall,
                 discord_alt=cfg.discord_alt,
                 youtube_ws_segment=bool(getattr(cfg, "youtube_ws_segment", False)),
+                youtube_ws_fixer=bool(getattr(cfg, "youtube_ws_fixer", False)),
             )
             return (ok, f"Zapret 2 восстановлен (пресет {profile})" if ok
                     else f"Не удалось восстановить Zapret 2: {msg}")
@@ -400,7 +401,8 @@ def _cdn_scan_branch(state, tester, data: dict) -> None:
         ipset_mode=bool(cfg.ipset_catchall),
         ab_ipset=True,
         profile_name=cfg.last_profile or DEFAULT_PROFILE,
-        youtube_ws_segment=bool(getattr(cfg, "youtube_ws_segment", False))))
+        youtube_ws_segment=bool(getattr(cfg, "youtube_ws_segment", False)),
+        youtube_ws_fixer=bool(getattr(cfg, "youtube_ws_fixer", False))))
     note = ""
     # Скан сам перезапускает защиту (A/B-прогон, naked,
     # верификация) - восстанавливаем всегда, через службу, если
@@ -432,6 +434,7 @@ def _test_branch(state, tester, data: dict) -> None:
         tier=data.get("tier", "critical"), result_cb=make_result_cb(state),
         ipset_catchall=bool(cfg.ipset_catchall),
         youtube_ws_segment=bool(getattr(cfg, "youtube_ws_segment", False)),
+        youtube_ws_fixer=bool(getattr(cfg, "youtube_ws_fixer", False)),
     ))
     final = serialize_result(result)
     # Восстановление защиты и при отмене: отмена теста != «выключи обход»
@@ -509,6 +512,7 @@ def _test_profiles_branch(state, tester, data: dict) -> None:
     cfg = get_config_manager().load()
     ipset_mode = bool(cfg.ipset_catchall)
     ws_mode = bool(getattr(cfg, "youtube_ws_segment", False))
+    ws_fixer = bool(getattr(cfg, "youtube_ws_fixer", False))
     progress = make_progress_cb(state)
 
     # Защита, которая была у пользователя ДО прогона, захватывается
@@ -558,7 +562,8 @@ def _test_profiles_branch(state, tester, data: dict) -> None:
                     result_cb=cb,
                     ipset_catchall=ipset_mode,
                     discord_alt=alt,
-                    youtube_ws_segment=ws_mode)
+                    youtube_ws_segment=ws_mode,
+                    youtube_ws_fixer=ws_fixer)
             )
         except Exception as e:  # noqa: BLE001
             # P2: неожиданный сбой одного профиля не рушит весь свип
@@ -628,7 +633,8 @@ def _test_profiles_branch(state, tester, data: dict) -> None:
                         "custom", make_progress_cb(state),
                         tier=_tier, result_cb=make_result_cb(state, profile="custom"),
                         ipset_catchall=ipset_mode,
-                        youtube_ws_segment=ws_mode)
+                        youtube_ws_segment=ws_mode,
+                        youtube_ws_fixer=ws_fixer)
                 )
             except Exception as e:  # noqa: BLE001
                 _ui_debug(f"tester: custom check EXCEPTION: {e!r}")

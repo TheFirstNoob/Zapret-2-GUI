@@ -83,6 +83,7 @@ const MainPage = {
       $('toggleDiscordVoice').value = c.discord_voice_mode || (c.discord_voice ? 'fake' : 'off');
       $('toggleDiscordAlt').checked = !!c.discord_alt;
       if ($('toggleYoutubeWs')) $('toggleYoutubeWs').checked = !!c.youtube_ws_segment;
+      if ($('toggleYoutubeWsFixer')) $('toggleYoutubeWsFixer').checked = !!c.youtube_ws_fixer;
       this._updateVoiceHint();
       this._pendingFakeBlob = c.fake_blob || '';
       const fbSel = $('fakeBlobSelect');
@@ -425,6 +426,7 @@ const MainPage = {
       debug: t.winws2_debug, autohostlist: t.autohostlist,
       ipset_catchall: t.ipset_catchall, discord_alt: t.discord_alt,
       youtube_ws_segment: t.youtube_ws_segment,
+      youtube_ws_fixer: t.youtube_ws_fixer,
     };
     this._svcAction(
       async () => {
@@ -520,6 +522,7 @@ const MainPage = {
       ipset_catchall: $('toggleIpFilter').checked,
       discord_alt: $('toggleDiscordAlt').checked,
       youtube_ws_segment: $('toggleYoutubeWs') ? $('toggleYoutubeWs').checked : false,
+      youtube_ws_fixer: $('toggleYoutubeWsFixer') ? $('toggleYoutubeWsFixer').checked : false,
       fake_blob: $('fakeBlobSelect') ? $('fakeBlobSelect').value : '',
     };
   },
@@ -569,6 +572,7 @@ const MainPage = {
     autohostlist: 'Авто-список',
     ipset_catchall: 'Общий IP-обход',
     youtube_ws_segment: 'YouTube TCP-сегмент',
+    youtube_ws_fixer: 'YouTube WS stock fixer',
     winws2_debug: 'DEBUG-лог',
     fake_blob: 'Блоб фейка',
   },
@@ -593,7 +597,7 @@ const MainPage = {
         continue;
       }
       if (['discord_alt', 'autohostlist', 'ipset_catchall', 'winws2_debug',
-           'youtube_ws_segment'].includes(k)) {
+           'youtube_ws_segment', 'youtube_ws_fixer'].includes(k)) {
         if (!!ref[k] !== !!cur[k]) {
           out.push(`${this._TOGGLE_NAMES[k]}: ${cur[k] ? 'включить' : 'выключить'}`);
         }
@@ -642,6 +646,7 @@ const MainPage = {
     $('toggleIpFilter').checked = !!ref.ipset_catchall;
     $('toggleDiscordAlt').checked = !!ref.discord_alt;
     if ($('toggleYoutubeWs')) $('toggleYoutubeWs').checked = !!ref.youtube_ws_segment;
+    if ($('toggleYoutubeWsFixer')) $('toggleYoutubeWsFixer').checked = !!ref.youtube_ws_fixer;
     const sel = $('fakeBlobSelect');
     if (sel) sel.value = ref.fake_blob || '';
     const st = $('strategySelect');
