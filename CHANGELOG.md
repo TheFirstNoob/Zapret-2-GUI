@@ -8,6 +8,11 @@
 > Релиз 0.13: https://github.com/TheFirstNoob/Zapret-2-GUI/releases/tag/Pre-Release-0.13
 > Релиз: https://github.com/TheFirstNoob/Zapret-2-GUI/releases/tag/Pre-Release-0.12
 
+## Экспериментальная ветка (2026-12-16) — winws2 1.0.9
+
+- Обновлён движок winws2 до **1.0.9**: stock `wssize_fixer`, `--interpreter`, `-#` prefix, `applist`, обновлённый `standard_success_detector`; наши Lua-файлы синхронизированы с 1.0.9, `wssize-compensate.lua`/`zapret-custom.lua` сохранены.
+- Исправлена совместимость YouTube WS-сегмента с 1.0.9: собственный `--wf-raw-filter` больше не добавляется (1.0.9 объединяет его по AND).
+
 ## Pre-Release 0.13 (2026-11-30) — YouTube-сегмент и QUIC-диагностика
 
 ### Главное
