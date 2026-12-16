@@ -98,3 +98,20 @@ def test_custom_uses_tls_443_not_media_block_for_discord(tmp_path: Path):
     # Первый профиль может лежать в header (до первого --new).
     assert ("--comment=Discord TCP tls (из default)\n"
             "--filter-tcp\n443") in text, text
+
+def test_build_custom_never_overwrites_auto_or_pulls_auto_segments(tmp_path: Path):
+    """auto.txt - статический пресет; автосборка тестера пишет только custom.txt."""
+    root = _make_root(tmp_path)
+    auto = root / "presets" / "auto.txt"
+    auto_text = ("--wf-tcp-out\n80,443\n--new\n--comment=General TCP\n"
+                 "--lua-desync=AUTO_MARKER\n")
+    auto.write_text(auto_text, encoding="utf-8")
+    res = sb.build_custom(root, {
+        "auto": [{"domain": "example.com", "status": "OK", "test_type": "https"}],
+        "default": [{"domain": "example.com", "status": "FAIL", "test_type": "https"}],
+    })
+    assert res["error"] is None
+    assert auto.read_text(encoding="utf-8") == auto_text
+    custom = (root / "presets" / "custom.txt").read_text(encoding="utf-8")
+    assert "AUTO_MARKER" not in custom
+    assert "(из auto)" not in custom
