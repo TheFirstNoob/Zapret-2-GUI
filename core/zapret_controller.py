@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
+from core.engine_compat import ws_fixer_requirement
 from core.launcher import (build_args_from_preset, launch_winws2,
                           prepare_engine_environment, validate_args)
 
@@ -72,6 +73,10 @@ class ZapretController:
         preset = self.root_dir / "presets" / f"{profile}.txt"
         if not preset.exists():
             return False, f"Пресет '{profile}.txt' не найден"
+        if youtube_ws_segment is True and youtube_ws_fixer is True:
+            req = ws_fixer_requirement(self.root_dir)
+            if req:
+                return False, req
 
         args = build_args_from_preset(
             self.root_dir, self.lua_dir, self.blobs_dir, preset,

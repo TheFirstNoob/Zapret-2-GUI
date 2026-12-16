@@ -79,3 +79,12 @@ def engine_compat_info(root_dir: Path | str) -> dict:
             f"lua_compat_ver {info['lua_compat']}, ожидается {EXPECTED_LUA_COMPAT}")
     info["compatible"] = not info["warnings"]
     return info
+
+def ws_fixer_requirement(root_dir: Path | str) -> str:
+    """Пустая строка, если движок поддерживает stock wssize_fixer, иначе причина."""
+    info = engine_compat_info(root_dir)
+    if info["engine_version"] == EXPECTED_ENGINE:
+        return ""
+    current = info["engine_version"] or "не определена"
+    return (f"youtube_ws_fixer требует winws2 {EXPECTED_ENGINE} "
+            f"(сейчас: {current}); выключите режим или обновите движок")

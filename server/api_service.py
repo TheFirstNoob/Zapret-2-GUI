@@ -8,6 +8,7 @@ from __future__ import annotations
 from typing import Optional
 
 from core.config import DEFAULT_PROFILE
+from core.engine_compat import ws_fixer_requirement
 from core.launcher import (build_args_from_preset, prepare_engine_environment,
                            validate_args)
 from core.service_manager import (SERVICE_NAME, install as svc_install,
@@ -68,6 +69,12 @@ def prepare_service_args(data: dict) -> tuple[Optional[list[str]], str]:
     preset = root / "presets" / f"{profile}.txt"
     if not preset.exists():
         return None, f"Пресет '{profile}.txt' не найден"
+    ws_segment = data.get("youtube_ws_segment", getattr(cfg, "youtube_ws_segment", False)) is True
+    ws_fixer = data.get("youtube_ws_fixer", getattr(cfg, "youtube_ws_fixer", False)) is True
+    if ws_segment and ws_fixer:
+        req = ws_fixer_requirement(root)
+        if req:
+            return None, req
     args = build_args_from_preset(root, root / "lua", root / "blobs", preset, debug=debug,
                                   game_filter_mode=game_filter,
                                   discord_voice=discord_voice,

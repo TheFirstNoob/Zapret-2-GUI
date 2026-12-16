@@ -257,7 +257,51 @@ def test_service_args_pass_ws_fixer_mode(tmp_path, monkeypatch):
     monkeypatch.setattr(api_service, "get_controller", lambda: SimpleNamespace(winws2_path=exe))
     monkeypatch.setattr(api_service, "prepare_engine_environment", lambda *a, **k: None)
     monkeypatch.setattr(api_service, "validate_args", lambda *a, **k: (True, ""))
+    monkeypatch.setattr(api_service, "ws_fixer_requirement", lambda root: "")
     on, error = api_service.prepare_service_args({})
     assert not error and FIXER_ACTION in on and WS_ACTION not in on
     legacy, error = api_service.prepare_service_args({"youtube_ws_fixer": False})
     assert not error and WS_ACTION in legacy and FIXER_ACTION not in legacy
+
+def test_ws_fixer_manual_invariants():
+    default = ROOT / "presets" / "default.txt"
+    tokens, _ = args_golden._build({"preset": default, "youtube_ws_segment": True,
+                                    "youtube_ws_fixer": True})
+    assert "--wf-tcp-empty=1" in tokens
+    assert "--ipcache-hostname=1" in tokens
+    assert "wssize-compensate.lua" not in " ".join(tokens)
+    i_s1 = tokens.index("--in-range=-s1")
+    i_x = tokens.index("--in-range=x")
+    i_fix = tokens.index(FIXER_ACTION)
+    i_out = tokens.index("--out-range=-d10")
+    assert i_s1 < i_x < i_fix < i_out
+    # fixer обязан получать пакеты до конца TCP: --out-range не должен
+    # стоять между --in-range=x и fixer (manual 1.0.9, wssize_fixer).
+    assert not any("--out-range" in t for t in tokens[i_x:i_fix])
+
+
+def _minimal_fixer_root(tmp_path, monkeypatch):
+    cm = config.ConfigManager(tmp_path)
+    assert cm.save(config.AppConfig(youtube_ws_segment=True, youtube_ws_fixer=True))
+    root = tmp_path
+    (root / "bin").mkdir()
+    exe = root / "bin" / "winws2.exe"
+    exe.write_bytes(b"exe")
+    (root / "presets").mkdir()
+    (root / "presets" / "default.txt").write_bytes(
+        (ROOT / "presets" / "default.txt").read_bytes())
+    monkeypatch.setattr(api_service, "get_config_manager",
+                        lambda: config.ConfigManager(tmp_path))
+    monkeypatch.setattr(api_service, "get_root_dir", lambda: root)
+    monkeypatch.setattr(api_service, "get_controller",
+                        lambda: SimpleNamespace(winws2_path=exe))
+    return root
+
+
+def test_service_args_reject_ws_fixer_on_old_engine(tmp_path, monkeypatch):
+    _minimal_fixer_root(tmp_path, monkeypatch)
+    monkeypatch.setattr(api_service, "ws_fixer_requirement",
+                        lambda root: "youtube_ws_fixer требует winws2 1.0.9 (сейчас: 1.0.8)")
+    args, err = api_service.prepare_service_args({})
+    assert args is None
+    assert "1.0.9" in err
