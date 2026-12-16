@@ -22,7 +22,7 @@
 | Движок winws2 | `github.com/bol-van/zapret2`; win-bundle `github.com/bol-van/zapret-win-bundle` | `bin/winws2.exe` **1.0.9** в 0.14 (0.13 — 1.0.8); обновлять движок и stock-lua вместе, `zapret-custom.lua` сохранять |
 | WinDivert | `github.com/basil00/WinDivert` | `windivert/` + `bin/WinDivert*.dll/sys`; не чинить удалением при живом драйвере |
 | Lua | `lua/zapret-lib.lua`, `zapret-antidpi.lua`, `zapret-auto.lua` — vendor; `zapret-custom.lua` — наш | vendor не рефакторить; обновлять только синхронизацией с upstream tag |
-| IPset-база | V3nilla `github.com/V3nilla/IPSets-For-Bypass-in-Russia`; jsDelivr `https://cdn.jsdelivr.net/gh/V3nilla/IPSets-For-Bypass-in-Russia@main/` | наша база `lists/ipset-all.txt.gz` (26441 CIDR на 2026-10-24); **не вливать целиком**, только coverage-diff + CDN A/B; 2026-11-14: upstream 33336 CIDR, candidates 1123 CIDR/+1.12M адр., staged готов (27206 CIDR), A/B ещё не выполнен — см. `IPSETS_V3NILLA.md` |
+| IPset-база | V3nilla `github.com/V3nilla/IPSets-For-Bypass-in-Russia` → Flowseal `zapret-discord-youtube` / PR #19737 | 2026-12-16 по решению владельца база заменена на свежий Flowseal list (PR #19737 head `c3a9a95`): `lists/ipset-all.txt.gz` **34859 CIDR** (27201 v4 + 7658 v6), 116113 B, sha256 `d3468cc7…`; предыдущая 26441 CIDR — в git/`_analysis/pr19737/ipset-all-old.txt.gz`. A/B не проводился; ipset включается отдельно («Общий IP-обход»). История и риски — `IPSETS_V3NILLA.md` |
 | Реестр РФ | `github.com/bol-van/rulist`: `reestr_hostname.txt`, `reestr_smart4`, `reestr_ipban4`; raw base `https://raw.githubusercontent.com/bol-van/rulist/main/` | один GET + фильтр по семействам; не массово в ipset |
 | CDN-батарея | `github.com/hyperion-cs/dpi-checkers` (Apache-2.0), `ru/tcp-16-20/suite.v2.json` sha256 `9c844313…f50e7e`; snapshot 2026-11-14 = upstream HEAD `bb38d7a` | `CDN_HOSTS` в `core/tester_defs.py` (36 хостов, порядок upstream) + производные `list-cdn-test.txt` (12), `list-cdn-fix.txt` (9); обновлять только осознанной сверкой списка хостов, не вливать в ipset |
 | ASN/DPI-пробы | `github.com/Runnin4ik/dpi-detector` (MIT; snapshot 2026-10-13: `tcp16.json` sha256 `546c14d6…`, `whitelist_sni.txt` sha256 `0f85b93e…`; upstream main на 2026-11-14 идентичен); `tcp16.json`/`whitelist_sni.txt` (upstream `domains.txt` не бандлим — рантаймом не читается, тест 4 «sweep SNI» = P2) | только диагностика; снимок обновлять `python tools/sync_dpi_detector.py --check/--apply` (jsDelivr → raw, sha256+дифф); атрибуция — `THIRD_PARTY_NOTICES.md` |
@@ -46,7 +46,7 @@
 > Новое: `wssize_fixer`, `--interpreter`, `-#` prefix, applist; `--wf-raw-filter`
 > в 1.0.9 объединяется по AND (WS-сегмент больше не добавляет свой);
 > `standard_success_detector` видит HTTP-ответ — в `auto` добавлен `http_reply`.
-> Тесты: 588 + 47 security (16.12.2026). Детали — CHANGELOG (Pre-Release 0.14) и
+> Тесты: 589 + 47 security (16.12.2026). Детали — CHANGELOG (Pre-Release 0.14) и
 > `_analysis/audit-2026-12-16/`.
 >
 **Flowseal #19241 «свои zapret2 Lua» (2026-11-30, информационно).**

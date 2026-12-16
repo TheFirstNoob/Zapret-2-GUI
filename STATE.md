@@ -17,7 +17,7 @@
 - 16.12 в exp запушены: docs/STATE, pytest scope, manifest asset names, YouTube WS/QUIC research decision, tester WS-флаги. `main`/тег/`release.json` не изменены.
 
 ## Проверки (2026-12-16)
-- После WS-фикса 16.12: `python -m pytest -q tests` → **588 passed**; `python -m pytest -q tools/security` → **47 passed**; 0 skipped/xfailed. `pytest --collect-only` → 635 (588+47), без `_analysis`. `compileall` OK.
+- После WS-фикса 16.12: `python -m pytest -q tests` → **589 passed**; `python -m pytest -q tools/security` → **47 passed**; 0 skipped/xfailed. `pytest --collect-only` → 636 (589+47), без `_analysis`. `compileall` OK.
 - compileall OK; args golden OK (22 кейса); check_arg_file 11/11 + `--quoting` 5/5; js_bundle_check OK (12 parts, 230 175 B); status_contract OK; api_smoke OK (28 GET / 46 POST).
 - CI для `f2d6b3b`: run `49789694951` success. Ранее: run `49696663886` (ad40bcf) и 4 предыдущих из HANDOFF — success.
 - winws2 1.0.9 = official x86_64; 3 DLL и 6 stock Lua byte-identical official 1.0.9; `EXPECTED_ENGINE=1.0.9`, `EXPECTED_LUA_COMPAT=6`.
@@ -48,6 +48,7 @@
 - `core/update_restore.py`: snapshot профиля/состояния → `updates/pending_update.json`; stop service/controller; безусловная выгрузка WinDivert; после рестарта `finish_update_restore()` восстанавливает профиль, запускает службу с новыми args (reconfigure/fallback install) или controller; журнал переживает сбой и ретраится.
 - `_update_self.bat`: `PYINSTALLER_RESET_ENVIRONMENT=1` (иначе PyInstaller ≥6.9 переиспользует старый `_MEI` → `Failed to load Python DLL`). `main._ensure_data_dir`: безусловная выгрузка WinDivert перед копированием данных.
 - Решение владельца 19:35: 0.13 остаётся как есть (тег immutable); ручное обновление 0.13→0.14 допустимо; правим текущую ветку, чтобы дальнейшие обновления были корректными.
+- Решение 21:16: IPset-база 16.12 заменена на свежий Flowseal list из PR #19737 (34859 CIDR, v4+v6, включая AS396982); включается отдельно через «Общий IP-обход»; A/B не проводился.
 
 ## Открытые задачи (проверено заново; см. `_analysis/audit-2026-12-16/08-P2-RECHECK.md`)
 - ~~P2: WS-флаги не передаются в часть tester-путей~~ — ИСПРАВЛЕНО 16.12: `core/tester.py` (verify/blobs), `full_analyzer.py`, `server/recommend.py`, `server/tester_flow.py`; 6 регрессий в `tests/test_tester_ws_propagation.py`. Осталось: CDN A/B уже передавал флаги (тест).
