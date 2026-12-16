@@ -57,5 +57,6 @@ def test_app_info_engine_fields(monkeypatch):
     out = api_info.app_info(None)["info"]
     assert out["engine_version"] == "1.0.9"
     assert out["engine_lua_compat"] == "6"
+    assert out["engine_sha256"] == "abc"
     assert out["engine_compatible"] is True
     assert out["engine_warning"] == ""

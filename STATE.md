@@ -17,7 +17,7 @@
 - 16.12 в exp запушены: docs/STATE, pytest scope, manifest asset names, YouTube WS/QUIC research decision, tester WS-флаги. `main`/тег/`release.json` не изменены.
 
 ## Проверки (2026-12-16)
-- После WS-фикса 16.12: `python -m pytest -q tests` → **568 passed**; `python -m pytest -q tools/security` → **47 passed**; 0 skipped/xfailed. `pytest --collect-only` → 615 (568+47), без `_analysis`. `compileall` OK.
+- После WS-фикса 16.12: `python -m pytest -q tests` → **569 passed**; `python -m pytest -q tools/security` → **47 passed**; 0 skipped/xfailed. `pytest --collect-only` → 616 (569+47), без `_analysis`. `compileall` OK.
 - compileall OK; args golden OK (22 кейса); check_arg_file 11/11 + `--quoting` 5/5; js_bundle_check OK (12 parts, 230 175 B); status_contract OK; api_smoke OK (28 GET / 46 POST).
 - CI для `f2d6b3b`: run `49789694951` success. Ранее: run `49696663886` (ad40bcf) и 4 предыдущих из HANDOFF — success.
 - winws2 1.0.9 = official x86_64; 3 DLL и 6 stock Lua byte-identical official 1.0.9; `EXPECTED_ENGINE=1.0.9`, `EXPECTED_LUA_COMPAT=6`.

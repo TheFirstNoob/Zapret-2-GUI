@@ -183,9 +183,8 @@ def test_on_keeps_inbound_capture_unchanged(preset):
     on, _ = args_golden._build({"preset": preset_path, "youtube_ws_segment": True})
     assert _tcp_in_values(on) == _tcp_in_values(off)
     assert _tcp_out_values(on) == _tcp_out_values(off)
-    if not any(arg.startswith("--wf-tcp-empty") for arg in on):
-        raw = [arg for arg in on if arg.startswith("--wf-raw-filter=")]
-        assert raw and "tcp.Syn" in raw[-1]
+    assert "--wf-tcp-empty=1" in on
+    assert not any("outbound and tcp.Ack" in arg for arg in on)
 
 
 def test_on_keeps_existing_inbound_ports_unchanged(tmp_path):
@@ -305,3 +304,15 @@ def test_service_args_reject_ws_fixer_on_old_engine(tmp_path, monkeypatch):
     args, err = api_service.prepare_service_args({})
     assert args is None
     assert "1.0.9" in err
+
+def test_on_drops_separate_values_of_replaced_globals(tmp_path):
+    preset = tmp_path / "default.txt"
+    prefix = "--wf-tcp-empty\n0\n--ipcache-hostname\n0\n"
+    preset.write_text(prefix + (ROOT / "presets" / "default.txt").read_text(encoding="utf-8"),
+                      encoding="utf-8")
+    baseline, _ = args_golden._build({"preset": preset})
+    on, _ = args_golden._build({"preset": preset, "youtube_ws_segment": True})
+    assert not any(t in ("--wf-tcp-empty", "--ipcache-hostname", "0") for t in on)
+    assert on.count("--wf-tcp-empty=1") == 1
+    assert on.count("--ipcache-hostname=1") == 1
+    assert baseline.count("0") == 2 and on.count("0") == 0

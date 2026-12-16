@@ -421,12 +421,19 @@ def _with_youtube_ws_segment(tokens: list[str], lua_dir: Path, lists_dir: Path,
                             blobs_dir: Path, fixer: bool = False) -> list[str]:
     """Add the opt-in Googlevideo profile before any stock one."""
     base: list[str] = []
-    for token in tokens:
+    i = 0
+    while i < len(tokens):
+        token = tokens[i]
         option = token.partition("=")[0]
-        if option == "--wf-tcp-empty":
+        if option in ("--wf-tcp-empty", "--ipcache-hostname"):
+            # These two globals are replaced by the WS profile. With the
+            # separate syntax (--opt\n0) the value token is also ours to drop.
+            i += 1
+            if "=" not in token and i < len(tokens) and not tokens[i].startswith("--"):
+                i += 1
             continue
-        if option != "--ipcache-hostname":
-            base.append(token)
+        base.append(token)
+        i += 1
 
     first_profile = next((i for i, token in enumerate(base)
                           if token.startswith(("--filter-", "--hostlist", "--ipset"))

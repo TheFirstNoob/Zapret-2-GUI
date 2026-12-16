@@ -83,6 +83,7 @@ def main() -> int:
 
     ok = True
     for path in ("/api/version", "/api/status", "/api/config", "/api/profiles",
+                 "/api/app-info",
                  "/api/service/status", "/api/bundled-domains",
                  "/api/fake-blobs", "/api/process-probe/status", "/api/games",
                  "/api/contested/status",

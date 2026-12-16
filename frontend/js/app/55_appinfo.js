@@ -22,6 +22,9 @@ const AppInfo = {
       if (i.engine_warning) {
         rows.push(`<span style="color:var(--warn, #b26a00)">⚠ ${escapeHtml(i.engine_warning)}</span>`);
       }
+      if (i.engine_sha256) {
+        rows.push(`SHA256 движка: <span class="meta">${escapeHtml(i.engine_sha256)}</span>`);
+      }
       if (i.exe_sha256) {
         rows.push(`SHA256 exe: <span class="meta">${escapeHtml(i.exe_sha256)}</span>`);
       }

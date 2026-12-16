@@ -21,6 +21,7 @@
 - Тестовая безопасность: добавлен `pytest.ini` (`testpaths = tests tools/security`, `norecursedirs`), чтобы bare `pytest` не импортировал live-скрипты `_analysis`; live-скрипты отключены (`.disabled`).
 - Тестер: флаги YouTube WS (`youtube_ws_segment`/`youtube_ws_fixer`) теперь доходят до всех под-прогонов (CDN-верификация, blob probe, recheck, full analysis) — раньше часть из них теряла режим WS. Добавлены регрессионные тесты; 568 passed + 47 security.
 - Engine guard: пустой `lua_compat_ver` больше не даёт `compatible=true`; `winws2.exe` ищется и в `bin/`, и в корне (как в контроллере); `ws_fixer` в тестере блокируется на несовместимом движке; `REQUIRED_LUA` дополнен `zapret-custom.lua` и `wssize-compensate.lua`.
+- YouTube WS launcher: `--wf-tcp-empty`/`--ipcache-hostname` в раздельной форме (`--opt\n0`) теперь снимаются вместе со значением; в «О программе» показан `engine_sha256`; `api_smoke` проверяет `/api/app-info`; удалена мёртвая ветка WS-теста.
 
 ## Pre-Release 0.13 (2026-11-30) — YouTube-сегмент и QUIC-диагностика
 

@@ -9,7 +9,7 @@
 - **Готовится:** ветка `exp/zapret2-1.0.9` (== origin), содержит `main` как предка + текущие 0.14-правки; winws2 1.0.9 (667 136 B, `9f03a077…ed2d`, lua_compat 6).
 - **`main`** @ `d7b7854` — 56 пост-релизных коммитов сверх тега, тоже 0.13/1.0.8; в 0.13-ассеты они не входят. **Не merge 0.14 в main и не менять `main/VERSION` / `main/release.json` на 0.14** без готового релиза и решения владельца: клиенты могут получить раннее уведомление.
 - `exp` уже содержит `main` как предка. Синхронизация сейчас не требуется; новые main-коммиты — только merge main→exp, не наоборот.
-- Проверки на HEAD (2026-12-16): **568 passed** + **47 security**; compileall/args_golden/check_arg_file/js_bundle/status_contract/api_smoke — OK; CI на HEAD зелёный.
+- Проверки на HEAD (2026-12-16): **569 passed** + **47 security**; compileall/args_golden/check_arg_file/js_bundle/status_contract/api_smoke — OK; CI на HEAD зелёный.
 
 ## 1. Железные правила
 
