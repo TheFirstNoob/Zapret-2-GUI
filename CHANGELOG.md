@@ -8,13 +8,17 @@
 > Релиз 0.13: https://github.com/TheFirstNoob/Zapret-2-GUI/releases/tag/Pre-Release-0.13
 > Релиз: https://github.com/TheFirstNoob/Zapret-2-GUI/releases/tag/Pre-Release-0.12
 
-## Экспериментальная ветка (2026-12-16) — winws2 1.0.9
+## Pre-Release 0.14 (в разработке; не опубликована) — winws2 1.0.9
+
+> Статус ветки `exp/zapret2-1.0.9`: 0.14 готовится; опубликованный релиз — 0.13 (winws2 1.0.8). `VERSION` в файлах пока 0.13 намеренно — чтобы не анонсировать 0.14 до готовности. Включает также исправления `main` после 0.13.
 
 - Обновлён движок winws2 до **1.0.9**: stock `wssize_fixer`, `--interpreter`, `-#` prefix, `applist`, обновлённый `standard_success_detector`; наши Lua-файлы синхронизированы с 1.0.9, `wssize-compensate.lua`/`zapret-custom.lua` сохранены.
 - Исправлена совместимость YouTube WS-сегмента с 1.0.9: собственный `--wf-raw-filter` больше не добавляется (1.0.9 объединяет его по AND).
 - YouTube WS: добавлен opt-in переключатель `youtube_ws_fixer` — stock `wssize_fixer` 1.0.9 вместо legacy `wssize_compensate`; по умолчанию выключен (legacy), действует только при включённом сегменте.
 - Engine/Lua compatibility guard: версия winws2, lua_compat_ver, SHA256 и проверка обязательных Lua в /api/app-info, «О программе» и диагностике.
 - Auto preset: в общий HTTP-профиль добавлен `http_reply` в `--payload`, чтобы новый `standard_success_detector` 1.0.9 реально видел HTTP-ответ (подтверждено debug-логом: `http reply code 301` → `automate: success detected`).
+- Release-инфраструктура 0.14: `release.json.artifacts[].file` = pretty-имя GitHub, `canonical_file` = каноническое имя; release gate проверяет оба. Sidecar — `.sha256` без `.zip`; 0.13-манифест не меняется.
+- Тестовая безопасность: добавлен `pytest.ini` (`testpaths = tests tools/security`, `norecursedirs`), чтобы bare `pytest` не импортировал live-скрипты `_analysis`; live-скрипты отключены (`.disabled`).
 
 ## Pre-Release 0.13 (2026-11-30) — YouTube-сегмент и QUIC-диагностика
 

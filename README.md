@@ -6,9 +6,11 @@
 
 GUI-обёртка для **Zapret 2** (winws2 / lua-desync) - обход фильтрации трафика у провайдера (DPI/ТСПУ) на Windows, без VPN.
 
-**Текущая версия: Pre-Release 0.13** (экспериментальная ветка: движок winws2 1.0.9). Сборки - в разделе [Releases](https://github.com/TheFirstNoob/Zapret-2-GUI/releases).
+**Статус:** готовится **Pre-Release 0.14** (движок **winws2 1.0.9**, ветка `exp/zapret2-1.0.9`) — она **ещё не опубликована**. Последний опубликованный релиз — **Pre-Release 0.13** (движок **winws2 1.0.8**); готовые сборки — в разделе [Releases](https://github.com/TheFirstNoob/Zapret-2-GUI/releases). Текущее состояние разработки — [STATE.md](STATE.md).
 
-**Что нового в 0.13:** переключатель «YouTube TCP-сегмент» (wssize) для проблем с видео — используется вместе с включённым QUIC; тестовое окно YouTube «с QUIC» и «как браузер» с подбором DNS и отчётом для поддержки; помощник включения QUIC в браузере; lite-варианты с YouTube-сегментом; движок winws2 1.0.9; лёгкий режим Discord/Cloudflare и standalone-фикс; Valorant по умолчанию выключен. Подробности - [CHANGELOG.md](CHANGELOG.md).
+**Что нового в 0.14 (в разработке):** движок winws2 1.0.9 (`wssize_fixer`, обновлённый `standard_success_detector`, `--interpreter`, `applist`); opt-in переключатель `youtube_ws_fixer` (stock wssize_fixer); engine/Lua compatibility guard; исправление HTTP success detector в `auto`; исправления из `main` после 0.13. Подробности — [CHANGELOG.md](CHANGELOG.md).
+
+**Что нового в 0.13:** переключатель «YouTube TCP-сегмент» (wssize) для проблем с видео — используется вместе с включённым QUIC; тестовое окно YouTube «с QUIC» и «как браузер» с подбором DNS и отчётом для поддержки; помощник включения QUIC в браузере; lite-варианты с YouTube-сегментом; лёгкий режим Discord/Cloudflare и standalone-фикс; Valorant по умолчанию выключен. Подробности - [CHANGELOG.md](CHANGELOG.md).
 
 ## YouTube: если видео не идёт
 
@@ -76,7 +78,7 @@ GUI-обёртка для **Zapret 2** (winws2 / lua-desync) - обход фил
 | **`Zapret2GUI-Full-PyInstaller.zip`** | Классический GUI одним EXE (PyInstaller) | Кому удобен один файл |
 | **`Zapret2GUI-lite-CMD.zip`** | Только winws2 + батники, без Python и GUI (как Zapret 1) | Минимализм / очень строгие антивирусы |
 
-Во всех трёх сборках - один и тот же движок 1.0.9 и один набор release-стратегий (пояснения - в разделе [Стратегии](#стратегии-пресеты) ниже). GUI-тестер и сборка личной стратегии `custom` есть только в portable и EXE; в lite их нет - там только батники и движок. [Как собирается custom](#как-собирается-custom-личная-стратегия).
+В опубликованных сборках 0.13 — один и тот же движок **winws2 1.0.8** и один набор release-стратегий. Ветка подготовки 0.14 — на **1.0.9**, но её сборки ещё не опубликованы. GUI-тестер и сборка личной стратегии `custom` есть только в portable и EXE; в lite их нет - там только батники и движок. [Как собирается custom](#как-собирается-custom-личная-стратегия).
 
 **Подлинность:** качайте архивы **только** из раздела [Releases](https://github.com/TheFirstNoob/Zapret-2-GUI/releases) этого репозитория - рядом с каждым лежит файл `.sha256`. Сверить: `certutil -hashfile Zapret2GUI-Full-PyInstaller.zip SHA256` (или `Get-FileHash`) - строка должна совпасть с файлом `.sha256` **и** с хешем в описании релиза.
 
@@ -147,7 +149,7 @@ GUI-обёртка для **Zapret 2** (winws2 / lua-desync) - обход фил
 
 ## Стратегии (пресеты)
 
-С 0.11 используется движок **winws2** (0.11 — 1.0.7, текущий HEAD — **1.0.9**). Маркеры `pos` в CLI zero-based; одиночный `pos=1` валиден (движок конвертирует его в 1-based Lua-index). В пресетах используется `pos=1,midsld` - это осознанный выбор, а не обход мнимого no-op.
+С 0.11 используется движок **winws2** (0.11 — 1.0.7; опубликованная 0.13 — 1.0.8; готовящаяся 0.14 — **1.0.9**). Маркеры `pos` в CLI zero-based; одиночный `pos=1` валиден (движок конвертирует его в 1-based Lua-index). В пресетах используется `pos=1,midsld` - это осознанный выбор, а не обход мнимого no-op.
 
 
 Названия приёмов технические (те же имена и у пресетов): **fake** - отправка поддельного пакета, **split** - разрыв запроса на части, **disorder** - части уходят в обратном порядке, **multisplit** - многократный разрыв. Понимать их не обязательно - тестер сам подскажет подходящий вариант.
@@ -303,9 +305,10 @@ GUI-обёртка для **Zapret 2** (winws2 / lua-desync) - обход фил
 
 1. **hosts-пиннинг** (раздел выше) - блок github-fix из hosts.txt
 2. **WARP** (Cloudflare) - обходит полностью
-3. **jsDelivr-зеркало** для скачивания релизов:
-   `https://cdn.jsdelivr.net/gh/TheFirstNoob/Zapret-2-GUI@main/Windows%20build/Zapret2GUI.zip`
-   (для lite/portable - то же имя с суффиксом)
+3. **jsDelivr-зеркало** — резервный канал, если GitHub недоступен (обновления идут с GitHub):
+   - portable: `https://cdn.jsdelivr.net/gh/TheFirstNoob/Zapret-2-GUI@main/Windows%20build/Zapret2GUI-portable.zip`
+   - lite: `https://cdn.jsdelivr.net/gh/TheFirstNoob/Zapret-2-GUI@main/Windows%20build/Zapret2GUI-lite.zip`
+   - полный EXE-архив ~21 MB jsDelivr не отдаёт (лимит 20 MB) — только GitHub.
 
 ### 🌐 DNS - если сайты открываются "через раз"
 
@@ -455,7 +458,7 @@ python build_lite.py
 
 - [Запрет 2 (zapret2)](https://github.com/bol-van/zapret2) - bol-van, оригинальный проект (движок winws2 и lua)
 - [Flowseal/zapret-discord-youtube](https://github.com/Flowseal/zapret-discord-youtube) - Zapret 1, по сути то, чем пользуется большинство (структура батников, данные, сравнение в тестах)
-- **YouTube TCP-сегмент (wssize)**: техника и [`lua/wssize-compensate.lua`](lua/wssize-compensate.lua) взяты из сборки Flowseal (MIT); в 0.13 это opt-in переключатель, см. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- **YouTube TCP-сегмент (wssize)**: техника и [`lua/wssize-compensate.lua`](lua/wssize-compensate.lua) взяты из сборки Flowseal (MIT); в 0.13 это opt-in переключатель; в 0.14 добавлен opt-in stock-режим `wssize_fixer`. См. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - [V3nilla/IPSets-For-Bypass-in-Russia](https://github.com/V3nilla/IPSets-For-Bypass-in-Russia) - CIDR-списки для ipset-обхода
 - [hyperion-cs/dpi-checkers](https://github.com/hyperion-cs/dpi-checkers) - CDN-батарея (набор хостов suite.v2) и идеи диагностики DPI (Apache-2.0)
 - [Runnin4ik/dpi-detector](https://github.com/Runnin4ik/dpi-detector) - данные ASN/DPI-проб (tcp16.json, whitelist_sni.txt) и идея ASN-скана (MIT)

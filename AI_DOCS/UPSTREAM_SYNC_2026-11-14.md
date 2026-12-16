@@ -1,5 +1,7 @@
 # Upstream sync 2026-11-14 — dpi-detector / dpi-checkers / Flowseal
 
+> **HISTORICAL — синхронизация 2026-11-14.** Не текущие данные; актуальность сверять по `../STATE.md`.
+
 > Пользовательские ссылки: `Runnin4ik/dpi-detector`, `hyperion-cs/dpi-checkers`,
 > коммит Flowseal `2401b7a` («Обновить IPSet»). Задача: обновить то, что нужно,
 > посмотреть списки/ASN Checker. Подробные отчёты с диффами/хэшами и PoC —

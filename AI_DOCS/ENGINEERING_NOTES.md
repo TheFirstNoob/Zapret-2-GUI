@@ -12,12 +12,14 @@
 > Внимание: в старых документах есть региональные/провайдерские/публичные
 > IP и пользовательские кейсы. В git их заново не добавлять; чувствительные
 > детали — только локально, вне репозитория.
+>
+> **2026-12-16:** актуальный движок — **1.0.9** (0.14 Pre-Release, ветка `exp/zapret2-1.0.9`); опубликован 0.13 на 1.0.8. Ниже — история, включая 1.0.8.
 
 ## 1. Источники и как обновлять
 
 | Что | Источник | Как использовать |
 |---|---|---|
-| Движок winws2 | `github.com/bol-van/zapret2`; win-bundle `github.com/bol-van/zapret-win-bundle` | `bin/winws2.exe` **1.0.8**; обновлять движок и stock-lua вместе, `zapret-custom.lua` сохранять |
+| Движок winws2 | `github.com/bol-van/zapret2`; win-bundle `github.com/bol-van/zapret-win-bundle` | `bin/winws2.exe` **1.0.9** в 0.14 (0.13 — 1.0.8); обновлять движок и stock-lua вместе, `zapret-custom.lua` сохранять |
 | WinDivert | `github.com/basil00/WinDivert` | `windivert/` + `bin/WinDivert*.dll/sys`; не чинить удалением при живом драйвере |
 | Lua | `lua/zapret-lib.lua`, `zapret-antidpi.lua`, `zapret-auto.lua` — vendor; `zapret-custom.lua` — наш | vendor не рефакторить; обновлять только синхронизацией с upstream tag |
 | IPset-база | V3nilla `github.com/V3nilla/IPSets-For-Bypass-in-Russia`; jsDelivr `https://cdn.jsdelivr.net/gh/V3nilla/IPSets-For-Bypass-in-Russia@main/` | наша база `lists/ipset-all.txt.gz` (26441 CIDR на 2026-10-24); **не вливать целиком**, только coverage-diff + CDN A/B; 2026-11-14: upstream 33336 CIDR, candidates 1123 CIDR/+1.12M адр., staged готов (27206 CIDR), A/B ещё не выполнен — см. `IPSETS_V3NILLA.md` |
@@ -37,6 +39,15 @@
 > обрез порта в автолистах, `ip_len/ip6_len` при `frag_off`, ненулевая
 > UDP-чексумма, предупреждение «профиль без фильтра» (следующие профили
 > недостижимы).
+
+> **Обновление движка 2026-12-16 (0.14 Pre-Release):** winws2 **1.0.9**
+> (667 136 B, SHA256 `9f03a077…ed2d`, `7ed89108…`, `lua_compat_ver 6`);
+> 6 stock Lua = official 1.0.9; `zapret-custom.lua` и `wssize-compensate.lua` сохранены.
+> Новое: `wssize_fixer`, `--interpreter`, `-#` prefix, applist; `--wf-raw-filter`
+> в 1.0.9 объединяется по AND (WS-сегмент больше не добавляет свой);
+> `standard_success_detector` видит HTTP-ответ — в `auto` добавлен `http_reply`.
+> Тесты: 558 + 47 security (16.12.2026). Детали — CHANGELOG (Pre-Release 0.14) и
+> `_analysis/audit-2026-12-16/`.
 >
 **Flowseal #19241 «свои zapret2 Lua» (2026-11-30, информационно).**
 Тред — площадка LLM-сгенерированных Lua (авторы прямо пишут «пишу с GPT»),

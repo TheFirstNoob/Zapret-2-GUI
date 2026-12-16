@@ -1,8 +1,7 @@
 # Strategy Guide — как искать и тестировать обход DPI
 
-> Обновлено 2026-11-29. Основные правила — `AGENTS.md`; источники данных,
-> исторические испытания и решение «не переоткрывать» —
-> `ENGINEERING_NOTES.md`.
+> Обновлено 2026-12-16 (движок 1.0.9). Основные правила — `AGENTS.md`;
+> текущее состояние — `../STATE.md`; источники/история — `ENGINEERING_NOTES.md`.
 
 ## 0. Ключевые правила
 
@@ -89,7 +88,7 @@ Lua-desync функции: `fake`, `multisplit`, `multidisorder`, `fakedsplit`,
 Параметры: `blob`, `tcp_ts` (только fake), `pos` (zero-based; маркеры `1`,
 `host`, `endhost`, `sld`, `endsld`, `midsld`, `sniext`, `extlen`, ±N),
 `seqovl`, `nodrop` (не на SNI), `repeats`, `tls_mod` (`rnd,dupsid,rndsni,
-sni=domain,padencap`). Проверка на 1.0.8 и детали — `ENGINEERING_NOTES.md` §2.12.
+sni=domain,padencap`). Проверка на 1.0.9 (ранее 1.0.8) и детали — `ENGINEERING_NOTES.md` §2.12, CHANGELOG 0.14.
 
 ## Что такое фейк
 
@@ -111,7 +110,7 @@ GREASE/padding на обход не влияют (в пределах наших
 ## Файлы
 
 ```
-bin/winws2.exe                          v1.0.8
+bin/winws2.exe                          v1.0.9 (0.14; 0.13 — 1.0.8)
 lua/zapret-lib.lua, zapret-antidpi.lua  база/desync
 blobs/*.bin                            фейки
 lists/list-general.txt                 общий список

@@ -1,5 +1,7 @@
 # Release readiness 0.13 (черновик)
 
+> **HISTORICAL — опубликованный 0.13 (winws2 1.0.8).** Не руководство для 0.14; актуальное состояние — `../STATE.md`.
+
 > Статус: **опубликован 2026-11-30**. Тег `Pre-Release-0.13`
 > (коммит `435b491`), 8 pretty-ассетов, подпись `50DCECF29451`:
 > https://github.com/TheFirstNoob/Zapret-2-GUI/releases/tag/Pre-Release-0.13
