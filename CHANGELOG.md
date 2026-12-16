@@ -22,7 +22,7 @@
 - Тестер: флаги YouTube WS (`youtube_ws_segment`/`youtube_ws_fixer`) теперь доходят до всех под-прогонов (CDN-верификация, blob probe, recheck, full analysis) — раньше часть из них теряла режим WS. Добавлены регрессионные тесты; 568 passed + 47 security.
 - Engine guard: пустой `lua_compat_ver` больше не даёт `compatible=true`; `winws2.exe` ищется и в `bin/`, и в корне (как в контроллере); `ws_fixer` в тестере блокируется на несовместимом движке; `REQUIRED_LUA` дополнен `zapret-custom.lua` и `wssize-compensate.lua`.
 - YouTube WS launcher: `--wf-tcp-empty`/`--ipcache-hostname` в раздельной форме (`--opt\n0`) теперь снимаются вместе со значением; в «О программе» показан `engine_sha256`; `api_smoke` проверяет `/api/app-info`; удалена мёртвая ветка WS-теста.
-- Данные/доки: `list-cdn-fix.txt` больше не считается bundled (не подключён к пресетам и не даёт ложное «уже в обходе»); `blobs/README.txt` переписан по фактическому инвентарю; `hosts.txt` нормализован в CRLF и дата 2026-12-08, README про Discord hosts исправлен; lite README перечисляет `games.json`, `lists\*user*.txt`, `lists\games\`, `list-games.txt`, `list-include-all.txt` при ручном обновлении.
+- Данные/доки: `list-cdn-fix.txt` больше не считается bundled (не подключён к пресетам и не даёт ложное «уже в обходе»); `blobs/README.txt` переписан по фактическому инвентарю; `hosts.txt` нормализован в CRLF и дата 2026-12-08, README про Discord hosts исправлен; lite README перечисляет `games.json`, `lists\*user*.txt`, `lists\games\`, `list-games.txt`, `list-include-all.txt` при ручном обновлении; worktree EOL выровнен под `.gitattributes` (21→0).
 
 ## Pre-Release 0.13 (2026-11-30) — YouTube-сегмент и QUIC-диагностика
 

@@ -48,7 +48,8 @@
 - ~~P2: WS-флаги не передаются в часть tester-путей~~ — ИСПРАВЛЕНО 16.12: `core/tester.py` (verify/blobs), `full_analyzer.py`, `server/recommend.py`, `server/tester_flow.py`; 6 регрессий в `tests/test_tester_ws_propagation.py`. Осталось: CDN A/B уже передавал флаги (тест).
 - ~~P2: engine guard~~ — ИСПРАВЛЕНО 16.12: пустой `lua_compat_ver` даёт warning/`compatible=false`; `winws2.exe` fallback в корне; tester блокирует `ws_fixer` на неподходящем движке; `REQUIRED_LUA` +2 файла. Тесты: `test_engine_compat.py` (+4).
 - ~~P2/P3: list-cdn-fix / blobs README / hosts EOL-дата / lite manual README~~ — ИСПРАВЛЕНО 16.12: `list-cdn-fix.txt` убран из bundled (не подключён к пресетам); `blobs/README.txt` переписан по инвентарю (+тест); `hosts.txt` — CRLF и дата 2026-12-08, README Discord-пины исправлены (+тест); lite README сохраняет `games.json`/списки игр (+тест). Осталось live `presets/custom.txt` (пользовательский файл, не трогаем) и P3.
-- P3: 21 tracked CRLF vs `.gitattributes`; 391 MB `.git`; stale stash/branch; `dist`/`__pycache__` удалены, старые сборки удалены.
+- ~~P3: 21 tracked CRLF vs `.gitattributes`~~ — ИСПРАВЛЕНО 16.12: worktree выровнен под `.gitattributes` (остались только легитимные `-text` и eol=crlf файлы), restage чистый.
+- P3 (не трогали): 391 MB `.git`; stale stash/branch; `dist`/`__pycache__` удалены, старые сборки удалены.
 - Не решено владельцем: как дополнять `games.json` в lite при ручном обновлении.
 
 ## Карта документации
