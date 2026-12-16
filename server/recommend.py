@@ -231,7 +231,9 @@ def recommended_blob_keys() -> list[str]:
     return keys
 
 
-def recheck_contested(tester, best, rec: dict, progress) -> dict:
+def recheck_contested(tester, best, rec: dict, progress,
+                      youtube_ws_segment: bool = False,
+                      youtube_ws_fixer: bool = False) -> dict:
     """Речек спорных доменов (§29): «заблокирован» vs «временно недоступен».
 
     В _curl_test пер-хостовых ретраев нет - 000 фиксируется как есть.
@@ -287,7 +289,10 @@ def recheck_contested(tester, best, rec: dict, progress) -> dict:
             ok_domains: list[str] = []
             try:
                 tester._ensure_winws2_dead()
-                if not tester._run_profile(best.profile_name, fake_blob=key) \
+                if not tester._run_profile(
+                        best.profile_name, fake_blob=key,
+                        youtube_ws_segment=youtube_ws_segment,
+                        youtube_ws_fixer=youtube_ws_fixer) \
                         or not tester._any_winws2_running():
                     continue
                 time.sleep(timeouts.SETTLE_BLOB)

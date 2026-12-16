@@ -152,7 +152,7 @@ def _patch_sweep(monkeypatch):
                         lambda results, naked, sanity: {"verdict": "partial",
                                                         "message": "x"})
     monkeypatch.setattr(tester_flow, "recheck_contested",
-                        lambda tester, best, rec, progress: rec)
+                        lambda tester, best, rec, progress, **kw: rec)
     monkeypatch.setattr(tester_flow, "restore_protection_after_naked",
                         lambda z2, z1, st, svc: "")
     monkeypatch.setattr(tester_flow.custom_build, "build_custom_strategy",

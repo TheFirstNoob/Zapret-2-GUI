@@ -353,7 +353,9 @@ def run_blob_probe(data: dict) -> None:
             return
         results = run_tester(lambda: tester.probe_blobs(
             make_progress_cb(state), keys,
-            profile_name=cfg.last_profile or DEFAULT_PROFILE))
+            profile_name=cfg.last_profile or DEFAULT_PROFILE,
+            youtube_ws_segment=bool(getattr(cfg, "youtube_ws_segment", False)),
+            youtube_ws_fixer=bool(getattr(cfg, "youtube_ws_fixer", False))))
         note = _restore()
         with state.lock:
             state.final_result = {"type": "blob_probe", "results": results,
@@ -669,7 +671,9 @@ def _test_profiles_branch(state, tester, data: dict) -> None:
 
         # ── Речек спорных доменов (§29) ──
         # Подробности - в докстринге recheck_contested.
-        rec = recheck_contested(tester, best, rec, progress)
+        rec = recheck_contested(tester, best, rec, progress,
+                                youtube_ws_segment=ws_mode,
+                                youtube_ws_fixer=ws_fixer)
         final["recommendation"] = rec
         _ui_debug(f"tester: sweep done best={best.profile_name} "
                   f"rate={best.network_rate:.1f}")
@@ -775,9 +779,13 @@ def _full_analysis_branch(state, tester, data: dict) -> None:
 
     # run_full_analysis сам берёт STATE.tester_lock (нереентерабельный
     # Lock - оборачивать в run_tester = гарантированный дедлок)
-    fa_ipset = bool(get_config_manager().load().ipset_catchall)
-    final_all = run_full_analysis(tester, profiles, STATE.tester_lock, on_event=_on_event,
-                                  ipset_catchall=fa_ipset)
+    fa_cfg = get_config_manager().load()
+    fa_ipset = bool(fa_cfg.ipset_catchall)
+    final_all = run_full_analysis(
+        tester, profiles, STATE.tester_lock, on_event=_on_event,
+        ipset_catchall=fa_ipset,
+        youtube_ws_segment=bool(getattr(fa_cfg, "youtube_ws_segment", False)),
+        youtube_ws_fixer=bool(getattr(fa_cfg, "youtube_ws_fixer", False)))
 
     # Возврат защиты, которая была до анализа (иначе обход оставался
     # выключенным - находка ревью-раунда 3)

@@ -19,6 +19,8 @@ def run_full_analysis(
     lock: threading.Lock,
     on_event: Optional[Callable[[AnalyzerEvent], None]] = None,
     ipset_catchall: bool = False,
+    youtube_ws_segment: bool = False,
+    youtube_ws_fixer: bool = False,
 ) -> list[dict]:
     """Тестирует список профилей на smoke tier. Топ-3 валидирует на full tier.
     Без блоб-тестирования - только чистые профили."""
@@ -72,6 +74,8 @@ def run_full_analysis(
                 profile_name, _cb, tier=tier,
                 result_cb=rcb,
                 ipset_catchall=ipset_catchall,
+                youtube_ws_segment=youtube_ws_segment,
+                youtube_ws_fixer=youtube_ws_fixer,
             )
         entry = {
             "profile": profile_name,

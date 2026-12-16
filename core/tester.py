@@ -483,10 +483,16 @@ class Zapret2Tester:
                     result.z1_was = self._any_winws_running()
                 progress_cb(60, "Верификация кандидатов десинком (пробный список)...")
                 if ipset_mode:
-                    verify_map = self._verify_with_ipset(candidates, result_cb)
+                    verify_map = self._verify_with_ipset(
+                        candidates, result_cb,
+                        youtube_ws_segment=youtube_ws_segment,
+                        youtube_ws_fixer=youtube_ws_fixer)
                 else:
-                    verify_map = self._verify_with_desync(candidates, result_cb,
-                                                          ipset_catchall=ipset_mode)
+                    verify_map = self._verify_with_desync(
+                        candidates, result_cb,
+                        ipset_catchall=ipset_mode,
+                        youtube_ws_segment=youtube_ws_segment,
+                        youtube_ws_fixer=youtube_ws_fixer)
                 # верификация ВСЕГДА снимает защиту (finally в verify-функциях),
                 # даже если пробный прогон не состоялся - рестор обязателен
                 result.naked_done = True
@@ -576,7 +582,9 @@ class Zapret2Tester:
     ]
 
     def probe_blobs(self, progress_cb, blob_keys: list[str],
-                    profile_name: str = "default") -> list[dict]:
+                    profile_name: str = "default",
+                    youtube_ws_segment: bool = False,
+                    youtube_ws_fixer: bool = False) -> list[dict]:
         """Перебор TLS-фейк-блобов: для каждого - перезапуск защиты с
         подменённым блобом и короткая батарея. Возвращает [{blob, ok, total,
         rate}]. Защиту не восстанавливает - задача вызывающего."""
@@ -589,7 +597,11 @@ class Zapret2Tester:
                     break
                 progress_cb(int(i * 90 / total), f"Блоб «{key}» ({i + 1}/{total})...")
                 try:
-                    if not self._run_profile(profile_name, fake_blob=key)                         or not self._any_winws2_running():
+                    if (not self._run_profile(
+                            profile_name, fake_blob=key,
+                            youtube_ws_segment=youtube_ws_segment,
+                            youtube_ws_fixer=youtube_ws_fixer)
+                            or not self._any_winws2_running()):
                         out.append({"blob": key, "ok": 0, "total": len(self.BLOB_PROBE_HOSTS), "rate": -1.0})
                         continue
                     time.sleep(timeouts.SETTLE_BLOB)
@@ -829,7 +841,9 @@ class Zapret2Tester:
         return ""
 
     def _verify_with_desync(self, domains: list[str], result_cb,
-                            ipset_catchall: bool = False) -> dict[str, str]:
+                            ipset_catchall: bool = False,
+                            youtube_ws_segment: bool = False,
+                            youtube_ws_fixer: bool = False) -> dict[str, str]:
         """Пробный прогон с десинком кандидатов: вердикт fix/hard по факту.
 
         Вердикт для КАЖДОГО домена (fix - вылечился, hard - умер или режется
@@ -863,7 +877,9 @@ class Zapret2Tester:
                 probe_preset.write_text(text, encoding="utf-8")
                 if not self._run_profile("_probe_cdn",
                                          ipset_catchall=ipset_catchall,
-                                         preset_path=probe_preset):
+                                         preset_path=probe_preset,
+                                         youtube_ws_segment=youtube_ws_segment,
+                                         youtube_ws_fixer=youtube_ws_fixer):
                     self._probe_log(
                         f"пробный пресет не стартовал (chdir={with_chdir})")
                     continue
@@ -907,7 +923,9 @@ class Zapret2Tester:
                 except OSError:
                     pass
 
-    def _verify_with_ipset(self, domains: list[str], result_cb) -> dict[str, str]:
+    def _verify_with_ipset(self, domains: list[str], result_cb,
+                           youtube_ws_segment: bool = False,
+                           youtube_ws_fixer: bool = False) -> dict[str, str]:
         """Верификация в ipset-режиме: резолв кандидатов в IP → ВРЕМЕННЫЙ
         ipset-probe → прогон default+ipset. Возвращает вердикт для
         КАЖДОГО домена (fix/hard), пусто = проверка не состоялась.
@@ -934,7 +952,9 @@ class Zapret2Tester:
             from core import list_health as _lh
             _lh.atomic_write_locked(probe_inc, "\n".join(sorted(all_ips)) + "\n")
             if not self._run_profile("default", ipset_catchall=True,
-                                     ipset_include_file=probe_inc):
+                                     ipset_include_file=probe_inc,
+                                     youtube_ws_segment=youtube_ws_segment,
+                                     youtube_ws_fixer=youtube_ws_fixer):
                 return result
             if not self._any_winws2_running():
                 return result
