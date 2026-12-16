@@ -14,6 +14,7 @@
 - Исправлена совместимость YouTube WS-сегмента с 1.0.9: собственный `--wf-raw-filter` больше не добавляется (1.0.9 объединяет его по AND).
 - YouTube WS: добавлен opt-in переключатель `youtube_ws_fixer` — stock `wssize_fixer` 1.0.9 вместо legacy `wssize_compensate`; по умолчанию выключен (legacy), действует только при включённом сегменте.
 - Engine/Lua compatibility guard: версия winws2, lua_compat_ver, SHA256 и проверка обязательных Lua в /api/app-info, «О программе» и диагностике.
+- Auto preset: в общий HTTP-профиль добавлен `http_reply` в `--payload`, чтобы новый `standard_success_detector` 1.0.9 реально видел HTTP-ответ (подтверждено debug-логом: `http reply code 301` → `automate: success detected`).
 
 ## Pre-Release 0.13 (2026-11-30) — YouTube-сегмент и QUIC-диагностика
 

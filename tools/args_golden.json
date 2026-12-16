@@ -95,7 +95,7 @@
   "--in-range",
   "-s5556",
   "--payload",
-  "tls_client_hello,http_req",
+  "tls_client_hello,http_req,http_reply",
   "--lua-desync=circular:fails=3:retrans=2",
   "--lua-desync=fake:blob=google_tls:tcp_ts=-1000:repeats=8:strategy=1",
   "--lua-desync=multisplit:pos=1,midsld:seqovl=681:seqovl_pattern=google_tls:strategy=1",
