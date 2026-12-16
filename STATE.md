@@ -37,12 +37,11 @@
 - Старый `_analysis` (кроме `audit-2026-12-16/` и активного `ui/`) — 709 MB — перенесён в `C:\Users\TheFirstNoob\Documents\Zapret2-Internal\archive\analysis-before-2026-12-16`.
 - `tools/ui/` и `presets/` не тронуты. В рабочем дереве остались только новые `STATE.md`, `pytest.ini`, правки документации/релиз-гейта и untracked `tools/ui/` (см. git status).
 
-## Активный research: YouTube WS + QUIC (приоритет владельца, 2026-12-16)
-- Отчёты фазы 1: `_analysis/research/2026-12-16-youtube-ws/` (`00-CHARTER.md` … `05-SYNTHESIS.md`).
-- **QUIC — обязательное условие результата** (владелец, 15:46; без QUIC TCP режется ТСПУ). CUA-замер реального Edge: 17/18 googlevideo-ресурсов по h3 (WS в live выключен), 46.4 МБ, t=245/737 — QUIC реально несёт медиа. При этом `browser_quic` показывает `default` — флаг-детектор не является доказательством QUIC.
-- Механически WS — TCP-профиль и QUIC не использует; это объясняет, почему без QUIC он не даёт результата. Проверка QUIC возможна через Performance API страницы (CUA-снимок), но пока не встроена в UI.
-- TCP-проверка на стенде 16.12: тот же googlevideo media URL — timeout с сервисом (WS off), connection reset голым и с manual legacy WS on (2×). h3 в реальном Edge работает (17/18). См. `07-ws-tcp-test.md`; это согласуется с «QUIC обязателен», curl без cookie — не полноценный browser A/B.
-- План: сначала локальный harmlessness-тест (QUIC off × WS off/on) для безопасности, затем affected-данные и решение о default ON. До этого `youtube_ws_segment` остаётся OFF, default не менять.
+## Решение по пункту YouTube WS + QUIC (закрыто 2026-12-16)
+- Отчёты: `_analysis/research/2026-12-16-youtube-ws/` (`00-CHARTER.md` … `08-DECISION.md`).
+- **QUIC обязателен для результата**; `browser_quic` flag_state не является доказательством QUIC (на машине владельца `default` при реальном h3 17/18). **`youtube_ws_segment` остаётся OFF по умолчанию**; default-on только после отдельной реальной проверки QUIC в браузере. Существующие `false` не трогать.
+- Подробности и итог: `08-DECISION.md`. CUA-замер реального Edge: 17/18 googlevideo-ресурсов по h3 (WS в live выключен), 46.4 МБ, t=245/737. TCP-curl к тому же URL: timeout с сервисом (WS off), reset голым и с manual legacy WS on. `browser_quic` показывает `default` при рабочем h3 — флаг-детектор не является доказательством QUIC.
+- Проверка QUIC возможна через Performance API страницы (CUA-снимок), но пока не встроена в UI. До этого default не менять.
 - CDN / IPSets / AWS — отложены до отдельного решения.
 
 ## Открытые задачи (проверено заново; см. `_analysis/audit-2026-12-16/08-P2-RECHECK.md`)
