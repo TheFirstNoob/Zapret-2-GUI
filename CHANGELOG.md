@@ -19,7 +19,8 @@
 - Auto preset: в общий HTTP-профиль добавлен `http_reply` в `--payload`, чтобы новый `standard_success_detector` 1.0.9 реально видел HTTP-ответ (подтверждено debug-логом: `http reply code 301` → `automate: success detected`).
 - Release-инфраструктура 0.14: `release.json.artifacts[].file` = pretty-имя GitHub, `canonical_file` = каноническое имя; release gate проверяет оба. Sidecar — `.sha256` без `.zip`; 0.13-манифест не меняется.
 - Тестовая безопасность: добавлен `pytest.ini` (`testpaths = tests tools/security`, `norecursedirs`), чтобы bare `pytest` не импортировал live-скрипты `_analysis`; live-скрипты отключены (`.disabled`).
-- Тестер: флаги YouTube WS (`youtube_ws_segment`/`youtube_ws_fixer`) теперь доходят до всех под-прогонов (CDN-верификация, blob probe, recheck, full analysis) — раньше часть из них теряла режим WS. Добавлены регрессионные тесты; 564 passed + 47 security.
+- Тестер: флаги YouTube WS (`youtube_ws_segment`/`youtube_ws_fixer`) теперь доходят до всех под-прогонов (CDN-верификация, blob probe, recheck, full analysis) — раньше часть из них теряла режим WS. Добавлены регрессионные тесты; 568 passed + 47 security.
+- Engine guard: пустой `lua_compat_ver` больше не даёт `compatible=true`; `winws2.exe` ищется и в `bin/`, и в корне (как в контроллере); `ws_fixer` в тестере блокируется на несовместимом движке; `REQUIRED_LUA` дополнен `zapret-custom.lua` и `wssize-compensate.lua`.
 
 ## Pre-Release 0.13 (2026-11-30) — YouTube-сегмент и QUIC-диагностика
 

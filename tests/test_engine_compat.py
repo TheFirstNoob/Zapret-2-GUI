@@ -12,7 +12,8 @@ def test_parse_engine_version():
     assert ec.parse_engine_version("garbage") == ("", "")
 
 
-def _root(tmp_path, lua=("zapret-lib.lua", "zapret-antidpi.lua", "zapret-auto.lua")):
+def _root(tmp_path, lua=("zapret-lib.lua", "zapret-antidpi.lua", "zapret-auto.lua",
+                         "zapret-custom.lua", "wssize-compensate.lua")):
     (tmp_path / "bin").mkdir()
     (tmp_path / "bin" / "winws2.exe").write_bytes(b"exe")
     (tmp_path / "lua").mkdir()
@@ -64,3 +65,46 @@ def test_real_bin_version_contract():
     assert info["engine_version"] == ec.EXPECTED_ENGINE
     assert info["lua_compat"] == ec.EXPECTED_LUA_COMPAT
     assert info["compatible"] is True, info["warnings"]
+
+def test_engine_compat_warns_on_missing_lua_compat(tmp_path, monkeypatch):
+    _version(monkeypatch, "github version v1.0.9 (abc)\n")
+    info = ec.engine_compat_info(_root(tmp_path))
+    assert info["compatible"] is False
+    assert any("lua_compat_ver" in w for w in info["warnings"])
+
+
+def test_engine_compat_finds_root_fallback_exe(tmp_path, monkeypatch):
+    root = tmp_path
+    (root / "lua").mkdir()
+    for name in ec.REQUIRED_LUA:
+        (root / "lua" / name).write_text("-- lua\n", encoding="utf-8")
+    (root / "winws2.exe").write_bytes(b"exe")
+    _version(monkeypatch, "github version v1.0.9 (abc) lua_compat_ver 6\n")
+    info = ec.engine_compat_info(root)
+    assert info["engine_version"] == "1.0.9"
+    assert info["engine_sha256"]
+    assert info["compatible"] is True
+
+
+def test_ws_fixer_requires_compat_ver(tmp_path, monkeypatch):
+    _version(monkeypatch, "github version v1.0.9 (abc)\n")
+    assert "lua_compat_ver" in ec.ws_fixer_requirement(_root(tmp_path))
+
+
+def test_tester_blocks_ws_fixer_on_incompatible_engine(tmp_path, monkeypatch):
+    from core import tester
+    root = _root(tmp_path)
+    (root / "presets").mkdir()
+    (root / "presets" / "default.txt").write_text("--wf-tcp-out\n443\n",
+                                                   encoding="utf-8")
+    monkeypatch.setattr(ec, "ws_fixer_requirement", lambda root_dir: "gate reason")
+    t = tester.Zapret2Tester(root)
+    assert not t._run_profile("default", youtube_ws_segment=True,
+                              youtube_ws_fixer=True)
+    try:
+        t._setup_profile("default", lambda *_: None, lambda *_: None,
+                         youtube_ws_segment=True, youtube_ws_fixer=True)
+    except tester._TestAbort as exc:
+        assert "gate reason" in exc.result.results[0].error
+    else:
+        raise AssertionError("_setup_profile did not block on engine gate")

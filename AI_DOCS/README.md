@@ -44,7 +44,7 @@
 - Ветка `exp/zapret2-1.0.9`: будущая 0.14 Pre-Release, winws2 1.0.9 (667 136 B, `9f03a077…ed2d`, lua_compat 6), **не опубликована**.
 - `main` @ `d7b7854`: 56 коммитов после тега, 0.13/1.0.8; в 0.13-ассеты не входят.
 - В `VERSION`, `core/config.py`, `version_info.txt`, `release.json` пока 0.13 — намеренно до готовности 0.14.
-- Тесты на HEAD: 564 passed + 47 security; CI зелёный.
+- Тесты на HEAD: 568 passed + 47 security; CI зелёный.
 
 ## Чувствительные данные
 

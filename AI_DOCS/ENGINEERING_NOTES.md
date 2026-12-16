@@ -46,7 +46,7 @@
 > Новое: `wssize_fixer`, `--interpreter`, `-#` prefix, applist; `--wf-raw-filter`
 > в 1.0.9 объединяется по AND (WS-сегмент больше не добавляет свой);
 > `standard_success_detector` видит HTTP-ответ — в `auto` добавлен `http_reply`.
-> Тесты: 564 + 47 security (16.12.2026). Детали — CHANGELOG (Pre-Release 0.14) и
+> Тесты: 568 + 47 security (16.12.2026). Детали — CHANGELOG (Pre-Release 0.14) и
 > `_analysis/audit-2026-12-16/`.
 >
 **Flowseal #19241 «свои zapret2 Lua» (2026-11-30, информационно).**

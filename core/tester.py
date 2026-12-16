@@ -97,6 +97,14 @@ class Zapret2Tester:
     def _any_winws2_running(self) -> bool:
         return tester_proc.any_winws2_running()
 
+    def _ws_fixer_engine_error(self, youtube_ws_segment: bool,
+                               youtube_ws_fixer: bool) -> str:
+        """Причина запрета fixer-режима на неподходящем движке (пусто = можно)."""
+        if youtube_ws_segment is True and youtube_ws_fixer is True:
+            from core.engine_compat import ws_fixer_requirement
+            return ws_fixer_requirement(self.root_dir)
+        return ""
+
     def _run_profile(self, profile_name: str, ipset_catchall: bool = False,
                      fake_blob: str = "", discord_alt: bool = False,
                      ipset_include_file: Optional[Path] = None,
@@ -115,6 +123,8 @@ class Zapret2Tester:
         preset = (Path(preset_path) if preset_path is not None
                   else self.root_dir / "presets" / f"{profile_name}.txt")
         if not preset.exists():
+            return False
+        if self._ws_fixer_engine_error(youtube_ws_segment, youtube_ws_fixer):
             return False
 
         tester_proc.wait_windivert_free()
@@ -182,6 +192,12 @@ class Zapret2Tester:
         if not preset.exists():
             raise _TestAbort(ProfileTestResult(profile_name=profile_name, results=[
                 TestResult(profile_name, "process", "ERROR", error=f"Preset not found: {preset}"),
+            ]))
+
+        gate = self._ws_fixer_engine_error(youtube_ws_segment, youtube_ws_fixer)
+        if gate:
+            raise _TestAbort(ProfileTestResult(profile_name=profile_name, results=[
+                TestResult(profile_name, "process", "ERROR", error=gate),
             ]))
 
         if self._logger:

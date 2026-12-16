@@ -17,7 +17,7 @@
 - 16.12 в exp запушены: docs/STATE, pytest scope, manifest asset names, YouTube WS/QUIC research decision, tester WS-флаги. `main`/тег/`release.json` не изменены.
 
 ## Проверки (2026-12-16)
-- После WS-фикса 16.12: `python -m pytest -q tests` → **564 passed**; `python -m pytest -q tools/security` → **47 passed**; 0 skipped/xfailed. `pytest --collect-only` → 611 (564+47), без `_analysis`. `compileall` OK.
+- После WS-фикса 16.12: `python -m pytest -q tests` → **568 passed**; `python -m pytest -q tools/security` → **47 passed**; 0 skipped/xfailed. `pytest --collect-only` → 615 (568+47), без `_analysis`. `compileall` OK.
 - compileall OK; args golden OK (22 кейса); check_arg_file 11/11 + `--quoting` 5/5; js_bundle_check OK (12 parts, 230 175 B); status_contract OK; api_smoke OK (28 GET / 46 POST).
 - CI для `f2d6b3b`: run `49789694951` success. Ранее: run `49696663886` (ad40bcf) и 4 предыдущих из HANDOFF — success.
 - winws2 1.0.9 = official x86_64; 3 DLL и 6 stock Lua byte-identical official 1.0.9; `EXPECTED_ENGINE=1.0.9`, `EXPECTED_LUA_COMPAT=6`.
@@ -46,7 +46,7 @@
 
 ## Открытые задачи (проверено заново; см. `_analysis/audit-2026-12-16/08-P2-RECHECK.md`)
 - ~~P2: WS-флаги не передаются в часть tester-путей~~ — ИСПРАВЛЕНО 16.12: `core/tester.py` (verify/blobs), `full_analyzer.py`, `server/recommend.py`, `server/tester_flow.py`; 6 регрессий в `tests/test_tester_ws_propagation.py`. Осталось: CDN A/B уже передавал флаги (тест).
-- P2: engine guard — пустой `lua_compat_ver` даёт compatible=true; probe только `bin/winws2.exe` при fallback `root/winws2.exe`; gate не применяется в tester; `REQUIRED_LUA` неполон.
+- ~~P2: engine guard~~ — ИСПРАВЛЕНО 16.12: пустой `lua_compat_ver` даёт warning/`compatible=false`; `winws2.exe` fallback в корне; tester блокирует `ws_fixer` на неподходящем движке; `REQUIRED_LUA` +2 файла. Тесты: `test_engine_compat.py` (+4).
 - P2/P3: `list-cdn-fix.txt` не подключён пресетами, но блокирует `ged.com.sg`; `blobs/README.txt` — реликт Zapret 1; `hosts.txt` mixed EOL/дата; live `presets/custom.txt` старый.
 - P3: 21 tracked CRLF vs `.gitattributes`; 391 MB `.git`; stale stash/branch; `dist`/`__pycache__` удалены, старые сборки удалены.
 - Не решено владельцем: как дополнять `games.json` в lite при ручном обновлении.
