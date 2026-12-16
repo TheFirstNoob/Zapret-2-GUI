@@ -18,6 +18,7 @@ from urllib import request as _urlreq
 
 from core.admin import is_admin
 from core.config import AppConfig, DEFAULT_PROFILE, VERSION
+from core.engine_compat import engine_compat_info
 from core.launcher import build_args_from_preset, validate_args
 from core.tester import QUIC_QUIRK_DOMAINS
 from core.utils import (known_desktop_dir, short_path, windivert_image_dead,
@@ -129,6 +130,22 @@ def _curl_code(host: str, timeout: int = 6, scheme: str = "https") -> Optional[i
     from core.probe_http import curl_code
     return curl_code(f"{scheme}://{host}/", timeout=timeout, wall_pad=3,
                      headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"})
+
+
+def _check_engine_compat(root_dir: Path) -> Check:
+    """Версия движка и Lua: предупреждаем, но не блокируем запуск."""
+    info = engine_compat_info(root_dir)
+    tech = (f"engine={info['engine_version'] or '?'} lua_compat={info['lua_compat'] or '?'} "
+            f"engine_sha256={info['engine_sha256'] or '?'}")
+    if not info["engine_version"]:
+        return Check("engine_compat", "Совместимость движка", "warn",
+                     "не удалось определить версию winws2.exe", tech=tech)
+    if info["warnings"]:
+        return Check("engine_compat", "Совместимость движка", "warn",
+                     "; ".join(info["warnings"]), tech=tech)
+    return Check("engine_compat", "Совместимость движка", "ok",
+                 f"winws2 {info['engine_version']} · lua_compat {info['lua_compat']}",
+                 tech=tech)
 
 
 def _check_admin() -> Check:
@@ -915,6 +932,8 @@ def run_diagnostics(root_dir: Path, cfg: AppConfig, progress_cb=None) -> dict:
         _add(_safe_check(check_id, name, fn, *args, on_error=on_error))
 
     _add(Check("version", "Версия", "ok", VERSION))
+    _add_safe("engine_compat", "Совместимость движка",
+              _check_engine_compat, root_dir)
 
     # права
     _add_safe("admin", "Права администратора", _check_admin)

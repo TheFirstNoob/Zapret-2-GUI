@@ -6,6 +6,7 @@ from __future__ import annotations
 import sys
 
 from core.config import VERSION
+from core.engine_compat import engine_compat_info
 from server.app_state import (AppContext, get_controller, scan_winws_exe,
                               ui_presets, zapret1_installed)
 
@@ -34,6 +35,14 @@ def app_info(ctx: AppContext) -> dict:
             "path": str(app_root()),
             "update_key": update_verify.pubkey_fingerprint(),
             "exe_sha256": ""}
+    eng = engine_compat_info(app_root())
+    info.update({
+        "engine_version": eng["engine_version"],
+        "engine_lua_compat": eng["lua_compat"],
+        "engine_sha256": eng["engine_sha256"],
+        "engine_compatible": eng["compatible"],
+        "engine_warning": "; ".join(eng["warnings"]),
+    })
     if info["frozen"]:
         try:
             h = hashlib.sha256()

@@ -47,3 +47,15 @@ def test_version_and_profiles(monkeypatch) -> None:
     assert api_info.list_profiles(None)["profiles"] == [
         {"name": "a", "display_name": "a", "description": "",
          "is_valid": True, "parse_error": "", "warnings": []}]
+
+def test_app_info_engine_fields(monkeypatch):
+    from server import api_info
+    monkeypatch.setattr(api_info, "engine_compat_info", lambda root: {
+        "engine_version": "1.0.9", "lua_compat": "6", "engine_sha256": "abc",
+        "compatible": True, "warnings": [],
+    })
+    out = api_info.app_info(None)["info"]
+    assert out["engine_version"] == "1.0.9"
+    assert out["engine_lua_compat"] == "6"
+    assert out["engine_compatible"] is True
+    assert out["engine_warning"] == ""

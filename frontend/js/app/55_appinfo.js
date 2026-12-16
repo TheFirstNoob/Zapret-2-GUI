@@ -15,6 +15,13 @@ const AppInfo = {
         `Сборка: ${buildLabel}`,
         `Папка: <span class="meta">${escapeHtml(i.path || '')}</span>`,
       ];
+      if (i.engine_version) {
+        const compat = i.engine_lua_compat ? ` · lua_compat ${escapeHtml(i.engine_lua_compat)}` : '';
+        rows.push(`Движок: <b>winws2 ${escapeHtml(i.engine_version)}</b>${compat}`);
+      }
+      if (i.engine_warning) {
+        rows.push(`<span style="color:var(--warn, #b26a00)">⚠ ${escapeHtml(i.engine_warning)}</span>`);
+      }
       if (i.exe_sha256) {
         rows.push(`SHA256 exe: <span class="meta">${escapeHtml(i.exe_sha256)}</span>`);
       }
