@@ -52,6 +52,17 @@ def _key(out: str, rc: int) -> tuple[str, bool]:
     return (prof[0] if prof else "?", rc == 0 and "verified" in out)
 
 
+def _body(out: str) -> str:
+    """Полный вывод dry-run без хвостовых пробелов (сравниваем построчно)."""
+    return "\n".join(line.rstrip() for line in out.splitlines())
+
+
+def _equivalent(out_a: str, rc_a: int, out_b: str, rc_b: int) -> bool:
+    """argv и @conf эквивалентны: тот же профиль, verified, и тот же вывод."""
+    ka, kb = _key(out_a, rc_a), _key(out_b, rc_b)
+    return ka == kb and bool(ka[1]) and _body(out_a) == _body(out_b)
+
+
 def golden() -> int:
     exe = _exe()
     fails = 0
@@ -72,9 +83,11 @@ def golden() -> int:
         conf = write_run_conf(ROOT, args, name="check_golden.conf")
         o_conf, rc_conf = _run(_winws2_raw_cmdline(exe, conf, "--dry-run"), cwd=ROOT)
         ka, kc = _key(o_argv, rc_argv), _key(o_conf, rc_conf)
-        ok = ka == kc and bool(ka[1])
+        same_body = _body(o_argv) == _body(o_conf)
+        ok = _equivalent(o_argv, rc_argv, o_conf, rc_conf)
         fails += 0 if ok else 1
-        print(("PASS" if ok else "FAIL") + f" {pf.name}: argv={ka} conf={kc}")
+        print(("PASS" if ok else "FAIL") + f" {pf.name}: argv={ka} conf={kc} "
+              f"output_equal={same_body}")
         if not ok:
             print("--- argv ---\n" + o_argv[-1200:])
             print("--- conf ---\n" + o_conf[-1200:])

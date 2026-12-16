@@ -40,6 +40,8 @@ def test_config_api_persists_opt_in_and_rejects_non_boolean(tmp_path, monkeypatc
 def test_off_matches_preexisting_golden_config_bytes():
     want = json.loads(args_golden.GOLDEN.read_text(encoding="utf-8"))
     for label, case in args_golden._matrix():
+        if case.get("youtube_ws_segment"):
+            continue  # WS-specific golden cases are asserted separately
         actual, _ = args_golden._build({**case, "youtube_ws_segment": False})
         assert launcher._conf_text(actual).encode() == launcher._conf_text(want[label]).encode(), label
 
@@ -316,3 +318,10 @@ def test_on_drops_separate_values_of_replaced_globals(tmp_path):
     assert on.count("--wf-tcp-empty=1") == 1
     assert on.count("--ipcache-hostname=1") == 1
     assert baseline.count("0") == 2 and on.count("0") == 0
+
+def test_args_golden_covers_ws_modes():
+    data = json.loads(args_golden.GOLDEN.read_text(encoding="utf-8"))
+    assert "ws:default" in data and "ws:fixer" in data
+    assert data["ws:default"] != data["preset:default"]
+    assert any("wssize_compensate" in tok for tok in data["ws:default"])
+    assert any("wssize_fixer" in tok for tok in data["ws:fixer"])
