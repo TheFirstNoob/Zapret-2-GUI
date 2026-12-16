@@ -54,13 +54,16 @@ def engine_compat_info(root_dir: Path | str) -> dict:
         try:
             r = subprocess.run(
                 [str(exe), "--version"], capture_output=True, text=True,
-                timeout=5, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                encoding="utf-8", errors="replace", timeout=5,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
             version, compat = parse_engine_version((r.stdout or "") + "\n" + (r.stderr or ""))
             info["engine_version"] = version
             info["lua_compat"] = compat
-        except (OSError, subprocess.SubprocessError):
+        except (OSError, subprocess.SubprocessError, UnicodeError):
             pass
+        if not info["engine_version"]:
+            info["warnings"].append("не удалось определить версию winws2.exe")
     else:
         info["warnings"].append("winws2.exe не найден")
 

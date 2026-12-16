@@ -46,3 +46,21 @@ def test_engine_compat_warns_on_missing_lua(tmp_path, monkeypatch):
     info = ec.engine_compat_info(_root(tmp_path, lua=("zapret-lib.lua",)))
     assert info["compatible"] is False
     assert "zapret-antidpi.lua" in info["missing_lua"]
+
+def test_engine_compat_warns_on_unparseable_version(tmp_path, monkeypatch):
+    _version(monkeypatch, "garbage\n")
+    info = ec.engine_compat_info(_root(tmp_path))
+    assert info["compatible"] is False
+    assert any("не удалось определить версию" in w for w in info["warnings"])
+
+
+def test_real_bin_version_contract():
+    import pytest
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    if not (root / "bin" / "winws2.exe").is_file():
+        pytest.skip("winws2.exe not present")
+    info = ec.engine_compat_info(root)
+    assert info["engine_version"] == ec.EXPECTED_ENGINE
+    assert info["lua_compat"] == ec.EXPECTED_LUA_COMPAT
+    assert info["compatible"] is True, info["warnings"]
