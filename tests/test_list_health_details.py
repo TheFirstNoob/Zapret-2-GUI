@@ -64,3 +64,12 @@ def test_dedupe_does_not_touch_conflict_only(tmp_path: Path):
     # Конфликт - не дубль: кнопка «Убрать дубли» не должна ничего удалять.
     assert r["total"] == 0
     assert (lists / "list-include-user.txt").read_text(encoding="utf-8").strip() == "minecraft.net"
+
+def test_unwired_cdn_fix_does_not_claim_domain_already_included(tmp_path):
+    lists = tmp_path / "lists"
+    lists.mkdir()
+    (lists / "list-cdn-fix.txt").write_text("ged.com.sg\n", encoding="utf-8")
+    r = list_health.add_domain(tmp_path, "ged.com.sg", "include")
+    assert r["result"] == "added", r
+    assert "ged.com.sg" in (lists / "list-include-user.txt").read_text(encoding="utf-8")
+    assert "list-cdn-fix.txt" not in list_health.check_health(tmp_path)["system_files"]

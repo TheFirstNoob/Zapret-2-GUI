@@ -14,9 +14,11 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
-# include-домены: bundled (наши) + пользовательский
+# include-домены: bundled (наши) + пользовательский.
+# list-cdn-fix.txt сюда НЕ входит: его не подключает ни один пресет, поэтому
+# он не является реальным обходом и не должен давать ложное «уже в обходе».
 DOMAIN_INCLUDE_BUNDLED = ("list-general.txt", "list-google.txt",
-                          "list-discord.txt", "list-cdn-fix.txt")
+                          "list-discord.txt")
 DOMAIN_INCLUDE_USER = "list-include-user.txt"
 # exclude-домены: исключение приоритетнее включения (проверяется первым)
 DOMAIN_EXCLUDE_BUNDLED = ("list-exclude.txt",)

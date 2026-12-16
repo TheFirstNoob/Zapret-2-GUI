@@ -43,3 +43,8 @@ def test_hosts_ai_entries_use_expected_proxy_ips():
     assert entries["chatgpt.com"].startswith("217.60.179.6")
     assert entries["api.anthropic.com"].startswith("217.60.179.6")
     assert entries["gemini.google.com"].startswith("48.102.233.174")
+
+def test_hosts_file_eol_consistent_and_date_current():
+    raw = (ROOT / "hosts.txt").read_bytes()
+    assert raw.count(b"\n") == raw.count(b"\r\n") > 0
+    assert "обновлён 2026-12-08" in raw.decode("utf-8")

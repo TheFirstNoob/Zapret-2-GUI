@@ -46,7 +46,7 @@
 > Новое: `wssize_fixer`, `--interpreter`, `-#` prefix, applist; `--wf-raw-filter`
 > в 1.0.9 объединяется по AND (WS-сегмент больше не добавляет свой);
 > `standard_success_detector` видит HTTP-ответ — в `auto` добавлен `http_reply`.
-> Тесты: 569 + 47 security (16.12.2026). Детали — CHANGELOG (Pre-Release 0.14) и
+> Тесты: 573 + 47 security (16.12.2026). Детали — CHANGELOG (Pre-Release 0.14) и
 > `_analysis/audit-2026-12-16/`.
 >
 **Flowseal #19241 «свои zapret2 Lua» (2026-11-30, информационно).**
@@ -115,7 +115,7 @@ server_hello/retry/vn/handshake, а батарея пишет их в лог; ok
 - Файлы данных: `lists/cdn-asn-probes.json` (110 ASN-проб),
   `lists/whitelist-sni.txt` (белые SNI), `lists/list-cdn-test.txt` (CDN-батарея),
   `lists/list-general.txt` / `list-google.txt` / `list-discord.txt` /
-  `list-cdn-fix.txt` (курируемые), `lists/list-exclude*.txt` (исключения).
+  `list-cdn-fix.txt` (кандидат; НЕ подключён к пресетам и не считается bundled), `lists/list-exclude*.txt` (исключения).
 
 ### Что известно о ТСПУ (tspu-docs)
 
