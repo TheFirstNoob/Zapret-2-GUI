@@ -18,3 +18,11 @@ def _isolate_applog(monkeypatch):
     from core import applog
     monkeypatch.setattr(applog, "log_dir", lambda: Path(_APP_LOG_TMP.name))
     yield
+
+@pytest.fixture(autouse=True)
+def _isolate_update_unload(monkeypatch):
+    """Unit tests must never call the real WinDivert driver service."""
+    from core import update_restore
+    monkeypatch.setattr(update_restore, "windivert_emergency_unload",
+                        lambda *a, **k: [])
+    yield

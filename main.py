@@ -170,6 +170,15 @@ def _stop_local_bypass_for_update(exe_dir: Path) -> bool:
         tester_proc.taskkill_safe("winws2.exe", allowed_paths=candidates)
     except Exception as e:  # noqa: BLE001
         _applog("layout", f"update: pathkill winws2: {e!r}")
+    # Драйвер WinDivert остаётся загруженным после остановки zapret2/winws2 и
+    # держит WinDivert64.sys: без безусловной выгрузки копирование данных
+    # падает WinError 32 и data_version.txt не пишется.
+    try:
+        from core.utils import windivert_emergency_unload
+        _wd = windivert_emergency_unload()
+        _applog("layout", f"update: WinDivert unload: {_wd}")
+    except Exception as e:  # noqa: BLE001
+        _applog("layout", f"update: WinDivert unload: {e!r}")
     return svc_was
 
 
@@ -716,6 +725,25 @@ def main_gui() -> None:
 
     app_token = secrets.token_hex(16)
     init(root_dir, app_token)
+
+    # После in-app обновления: вернуть выбранный до обновления профиль,
+    # восстановить службу/обход уже с НОВЫМИ аргументами пресета.
+    try:
+        from core.update_restore import finish_update_restore
+        _restore = finish_update_restore(root_dir)
+        if _restore.get("restored") or _restore.get("error"):
+            _applog("update", f"post-update restore: {_restore}")
+        if _restore.get("error"):
+            try:
+                ctypes.windll.user32.MessageBoxW(
+                    0,
+                    "Обновление установлено, но не удалось восстановить обход:\n\n"
+                    + str(_restore.get("error")),
+                    "Zapret2 - восстановление обхода", 0x30)
+            except Exception:  # noqa: BLE001
+                pass
+    except Exception as _e:  # noqa: BLE001
+        _applog("update", f"post-update restore EXCEPTION: {_e!r}")
 
     # Bind port 0 directly: отдельный _find_free_port давал TOCTOU-окно
     # между закрытием тестового сокета и bind сервера.

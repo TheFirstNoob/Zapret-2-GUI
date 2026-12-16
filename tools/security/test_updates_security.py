@@ -451,7 +451,9 @@ class TestUpdateWorkerSignature(unittest.TestCase):
                 mock.patch("core.service_manager.status",
                            return_value="not_installed"), \
                 mock.patch("core.service_manager.is_installed",
-                           return_value=False):
+                           return_value=False), \
+                mock.patch("core.update_restore.windivert_emergency_unload",
+                           return_value=[]):
             api_update.run_update_worker("portable", self.tag,
                                          {"tag": self.tag,
                                           "latest": self.new_version})

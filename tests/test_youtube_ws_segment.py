@@ -147,6 +147,7 @@ def test_update_service_compare_uses_saved_flag(tmp_path, monkeypatch):
     monkeypatch.setattr(updater, "prepare_exe_update", lambda *a, **k: tmp_path / "fake.bat")
     monkeypatch.setattr(updater, "service_args_stale", lambda *a: False)
     monkeypatch.setattr(service_manager, "is_installed", lambda: True)
+    monkeypatch.setattr(service_manager, "status", lambda: "stopped")
     monkeypatch.setattr(service_manager, "_read_stored_binpath", lambda: "original")
     monkeypatch.setattr(api_update, "get_root_dir", lambda: tmp_path)
     monkeypatch.setattr(api_update, "end_operation", lambda *a: None)

@@ -1099,6 +1099,10 @@ def prepare_exe_update(zip_path: Path, root_dir: Path,
     log = root_dir / "logs" / "update_self.log"
     lines = [
         "@echo off",
+        # PyInstaller >= 6.9: дочерний экземпляр того же onefile-exe иначе
+        # наследует _MEIPASS2 старого процесса и ищет python313.dll в уже
+        # удалённой _MEI (Failed to load Python DLL). Сброс обязателен.
+        'set "PYINSTALLER_RESET_ENVIRONMENT=1"',
         "rem Self-update: replace the exe and restart. Paths are relative to"
         " this script (%%~dp0) so a non-ASCII install path cannot break cmd.",
         # ping вместо timeout: в DETACHED-процессе без консоли timeout
@@ -1180,8 +1184,10 @@ def launch_update_bat(bat_path: Path) -> None:
         # (Program Files (x86)) иначе теряет кавычки, и запускается только
         # первый токен — "C:\Program" (ревью 18.10).
         cmdline = f'cmd.exe /c ""{bat_path}""'
+        env = os.environ.copy()
+        env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
         _sp.Popen(cmdline, cwd=str(bat_path.parent),
-                  close_fds=True, creationflags=flags)
+                  close_fds=True, creationflags=flags, env=env)
     except (OSError, _sp.SubprocessError) as e:
         _upd_log(f"update: не удалось запустить батник самообновления: {e!r}")
         raise RuntimeError(

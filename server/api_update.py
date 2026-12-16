@@ -44,6 +44,8 @@ def run_update_worker(kind: str, tag: str, info: dict) -> None:
     from core.launcher import build_args_from_preset
     from core.service_manager import (_read_stored_binpath, is_installed as
                                       svc_installed)
+    from core.update_restore import (capture_snapshot, stop_for_update,
+                                     finish_update_restore)
 
     updater_state = STATE.updater_state
 
@@ -55,6 +57,7 @@ def run_update_worker(kind: str, tag: str, info: dict) -> None:
     # Сброс состояния: повторный прогон не должен видеть error/result прошлого
     updater_state.update({"running": True, "phase": "проверка подписи",
                           "percent": 0, "error": None, "result": None})
+    snapshot = None
     try:
         root_dir = get_root_dir()
         update_dir = root_dir / "updates"
@@ -86,6 +89,19 @@ def run_update_worker(kind: str, tag: str, info: dict) -> None:
                         "signature_verified": True,
                         "restart_error": "",
                         "restart_required": True}
+
+        # 1) фиксируем профиль/состояние ДО остановки (журнал переживёт рестарт).
+        snapshot = capture_snapshot(root_dir, kind,
+                                    str(manifest.get("version") or ""))
+        result["profile_before"] = snapshot.get("profile", "")
+        # 2-3) останавливаем службу/controller и ВСЕГДА выгружаем WinDivert:
+        # драйвер мешает копировать даже неизменившиеся WinDivert*.sys/dll.
+        prog(58, "Остановка обхода и выгрузка WinDivert…")
+        pre_ok, pre_msg, pre_actions = stop_for_update(root_dir, snapshot)
+        ui_debug(f"update: pre-stop ok={pre_ok} {pre_msg}; actions={pre_actions}")
+        if not pre_ok:
+            raise RuntimeError(
+                "не удалось остановить обход/выгрузить WinDivert: " + pre_msg)
 
         if kind == "exe":
             prog(70, "Подготовка замены EXE…")
@@ -283,6 +299,12 @@ def run_update_worker(kind: str, tag: str, info: dict) -> None:
         updater_state["result"] = result
     except Exception as e:  # noqa: BLE001
         ui_debug(f"update: EXCEPTION {e}")
+        if snapshot is not None:
+            try:
+                rr = finish_update_restore(root_dir)
+                ui_debug(f"update: restore after failure: {rr}")
+            except Exception as re:  # noqa: BLE001
+                ui_debug(f"update: restore after failure EXCEPTION: {re!r}")
         updater_state["error"] = str(e)[:200]
     finally:
         updater_state["running"] = False
@@ -401,6 +423,14 @@ def update_apply(ctx: AppContext) -> dict:
         try:
             launch_update_bat(bat)
         except RuntimeError as e:
+            # Запуск bat не удался: служба уже остановлена pre-stop'ом —
+            # возвращаем обход и снимаем pending-журнал, иначе пользователь
+            # останется без защиты.
+            try:
+                from core.update_restore import finish_update_restore
+                finish_update_restore(get_root_dir())
+            except Exception:
+                pass
             return {"status": "error", "message": str(e)}
         # Убираем результат, чтобы второй apply не запустил bat повторно.
         STATE.updater_state["result"] = {**res, "applied_launch": True}

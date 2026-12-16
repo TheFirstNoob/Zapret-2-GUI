@@ -667,11 +667,25 @@ def test_worker_wires_runtime_update(tmp_path: Path, monkeypatch) -> None:
     # возвращаем исходный объект после теста.
     monkeypatch.setattr(STATE, "updater_state", dict(STATE.updater_state))
 
+    from core import update_restore as ur
+    order = []
+    real_capture = ur.capture_snapshot
+    real_stop = ur.stop_for_update
+    real_apply = up.apply_portable
+    monkeypatch.setattr(ur, "capture_snapshot",
+                        lambda *a, **k: order.append("snapshot") or real_capture(*a, **k))
+    monkeypatch.setattr(ur, "stop_for_update",
+                        lambda *a, **k: order.append("stop") or real_stop(*a, **k))
+    monkeypatch.setattr(up, "apply_portable",
+                        lambda *a, **k: order.append("apply") or real_apply(*a, **k))
+
     api_update.run_update_worker("portable", tag,
                                  {"tag": tag, "latest": "0.14"})
     state = dict(STATE.updater_state)
     assert state["error"] is None, state["error"]
     res = state["result"] or {}
+    assert order == ["snapshot", "stop", "apply"]
+    assert ur.read_journal(app) is not None
     assert res.get("signature_verified") is True
     assert res["runtime_update"]["portable"] is True
     assert res["runtime_update"]["staged"] is True
@@ -686,6 +700,10 @@ def test_worker_wires_runtime_update(tmp_path: Path, monkeypatch) -> None:
     text = bat.read_text(encoding="ascii")
     assert 'move /y "%~dp0..\\python.new" "%~dp0..\\python"' in text
     assert ":rollback" in text
+    # новый процесс завершает отложенное восстановление
+    fin = ur.finish_update_restore(app)
+    assert fin["restored"] is True and fin["started"] is False
+    assert ur.read_journal(app) is None
 
 
 def test_worker_plain_restart_when_runtime_up_to_date(tmp_path: Path,
