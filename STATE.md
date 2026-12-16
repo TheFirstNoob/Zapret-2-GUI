@@ -37,6 +37,12 @@
 - Старый `_analysis` (кроме `audit-2026-12-16/` и активного `ui/`) — 709 MB — перенесён в `C:\Users\TheFirstNoob\Documents\Zapret2-Internal\archive\analysis-before-2026-12-16`.
 - `tools/ui/` и `presets/` не тронуты. В рабочем дереве остались только новые `STATE.md`, `pytest.ini`, правки документации/релиз-гейта и untracked `tools/ui/` (см. git status).
 
+## Активный research: YouTube WS + QUIC (приоритет владельца, 2026-12-16)
+- Отчёты фазы 1: `_analysis/research/2026-12-16-youtube-ws/` (`00-CHARTER.md` … `05-SYNTHESIS.md`).
+- Главное: «WS обязательно требует QUIC» — не подтверждённый измерением полевой вывод, а не механическая зависимость (WS — TCP-профиль). Автоматически проверять QUIC у пользователя надёжно нельзя; `browser_quic` видит только Local State-флаг, тестовое окно всегда `--enable-quic`.
+- План: сначала локальный harmlessness-тест (QUIC off × WS off/on), затем affected-данные; до этого `youtube_ws_segment` остаётся OFF, default не менять.
+- CDN / IPSets / AWS — отложены до отдельного решения.
+
 ## Открытые задачи (проверено заново; см. `_analysis/audit-2026-12-16/08-P2-RECHECK.md`)
 - P2: WS-флаги не передаются в часть tester-путей (`core/tester.py:486-489, 578-592, 831-937`; `full_analyzer.py`; `recommend.py:290`).
 - P2: engine guard — пустой `lua_compat_ver` даёт compatible=true; probe только `bin/winws2.exe` при fallback `root/winws2.exe`; gate не применяется в tester; `REQUIRED_LUA` неполон.
