@@ -14,10 +14,12 @@
 - В файлах `VERSION`, `core/config.py`, `version_info.txt`, `release.json` пока **0.13** — это намеренно: не бампать и не менять `main/release.json`/тег до готовности, иначе старые клиенты могут получить раннее уведомление о несуществующем обновлении.
 - В README/AI_DOCS эта ветка описывается как **0.14 Pre-Release (в разработке)**; последний опубликованный — 0.13 на 1.0.8.
 - `exp` уже синхронизирован с `main`; без явного разрешения владельца не merge в main и не менять публичные файлы версии.
+- 16.12 в exp запушены 3 коммита: `d05c6cd` docs/STATE, `87e0017` pytest scope, `f2d6b3b` manifest asset names. `main`/тег/`release.json` не изменены.
 
-## Проверки (2026-12-16, HEAD `ad40bcf`)
-- `python -m pytest -q tests` → **558 passed**; `python -m pytest -q tools/security` → **47 passed**; 0 skipped/xfailed.
-- compileall OK; args golden OK (22 кейса); check_arg_file 11/11; js_bundle_check OK (12 parts, 230 175 B); status_contract OK; api_smoke OK (28 GET / 46 POST); CI run `49696663886` success; 5 CI-ранов из HANDOFF — success.
+## Проверки (2026-12-16; коммиты `d05c6cd`, `87e0017`, `f2d6b3b` после `ad40bcf`)
+- `python -m pytest -q tests` → **558 passed**; `python -m pytest -q tools/security` → **47 passed**; 0 skipped/xfailed. `pytest --collect-only` без пути после `pytest.ini` → 603 (558+47), без `_analysis`.
+- compileall OK; args golden OK (22 кейса); check_arg_file 11/11 + `--quoting` 5/5; js_bundle_check OK (12 parts, 230 175 B); status_contract OK; api_smoke OK (28 GET / 46 POST).
+- CI для `f2d6b3b`: run `49789694951` success. Ранее: run `49696663886` (ad40bcf) и 4 предыдущих из HANDOFF — success.
 - winws2 1.0.9 = official x86_64; 3 DLL и 6 stock Lua byte-identical official 1.0.9; `EXPECTED_ENGINE=1.0.9`, `EXPECTED_LUA_COMPAT=6`.
 - Live desktop copy: `ad40bcf`, winws2 1.0.9; `zapret2` Running, `service_run.conf` (117 токенов) = текущей сборке args; live config default, WS выключен. После инцидента 16.12: DiscordFix восстановлен (enabled, .127, task Running, helper/DNS :53, 12 NRPT).
 
