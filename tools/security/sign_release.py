@@ -25,8 +25,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from core import update_verify as uv  # noqa: E402
-from core.updater import (MANIFEST_NAME, MANIFEST_SCHEMA,  # noqa: E402
-                          MANIFEST_SIG_NAME)
+from core.updater import (GITHUB_ASSET_NAMES, MANIFEST_NAME,  # noqa: E402
+                          MANIFEST_SCHEMA, MANIFEST_SIG_NAME)
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 ARTIFACTS = {
@@ -162,7 +162,8 @@ def main() -> int:
         if not p.is_file():
             print(f"Ошибка: нет архива {p} (нужны все три: {', '.join(ARTIFACTS.values())})")
             return 1
-        art = {"file": fname, "size": p.stat().st_size, "sha256": _sha256(p)}
+        art = {"file": GITHUB_ASSET_NAMES[kind], "canonical_file": fname,
+               "size": p.stat().st_size, "sha256": _sha256(p)}
         if kind in ("portable", "lite"):
             with zipfile.ZipFile(p) as zf:
                 inner_v = _norm_version(_zip_version(zf))
@@ -211,7 +212,7 @@ def main() -> int:
     print("Подписано:", out_dir / MANIFEST_NAME, "+", out_dir / MANIFEST_SIG_NAME)
     print("Отпечаток ключа:", uv.pubkey_fingerprint(pk))
     for kind, art in artifacts.items():
-        print(f"  {kind}: {art['file']}  {art['sha256']}")
+        print(f"  {kind}: {art['file']}  (canonical {art['canonical_file']})  {art['sha256']}")
     print()
     print("Дальше: прикрепите к GitHub-релизу 3 zip-архива, release.json и")
     print("release.json.sig (байт-в-байт те же файлы) и закоммитьте")

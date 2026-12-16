@@ -150,11 +150,18 @@ def _verify_release_inputs(version: str, tag: str) -> list[str]:
     except Exception as e:  # noqa: BLE001
         errors.append(f"не удалось проверить подпись: {e}")
     arts = manifest.get("artifacts") or {}
-    for kind, (canon, _pretty) in ASSETS.items():
+    for kind, (canon, pretty) in ASSETS.items():
         art = arts.get(kind)
         if not art:
             errors.append(f"в manifest нет артефакта {kind}")
             continue
+        # Для 0.14+: file — фактическое pretty-имя GitHub, canonical_file —
+        # имя из Windows build/jsDelivr. Иначе подписанный манифест снова
+        # разойдётся с именами загружаемых ассетов.
+        if art.get("file") != pretty:
+            errors.append(f"manifest file={art.get('file')!r} != GitHub asset {pretty!r}")
+        if art.get("canonical_file") != canon:
+            errors.append(f"manifest canonical_file={art.get('canonical_file')!r} != {canon!r}")
         src = REPO / "Windows build" / canon
         if not src.exists():
             errors.append(f"нет {src}")

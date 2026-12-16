@@ -440,12 +440,11 @@ def _bat_path_token(path: Path, root_dir: Path) -> str:
     return "%~dp0" + rel.replace("/", "\\")
 
 
-# Человекочитаемые имена релизных ассетов (0.10+, решение 2026-10-01):
-# на GitHub Release прикрепляются ОБА имени - pretty (для людей) и
-# каноническое (совместимость: клиенты 0.9.x знают только его). В git
-# (`Windows build/`) имена ВСЕГДА канонические: переименование ломает
-# jsDelivr-зеркало у старых версий.
-_PRETTY_NAMES = {
+# Pretty-имена ассетов GitHub Release (pretty-only с 0.11). Канонические
+# имена лежат в git (`Windows build/`) и используются jsDelivr-зеркалом;
+# на GitHub Release их нет. Эти имена — единый источник для release.json
+# (`file`), подписи и публикации.
+GITHUB_ASSET_NAMES = {
     "exe": "Zapret2GUI-Full-PyInstaller.zip",
     "portable": "Zapret2GUI-portable-Recommended.zip",
     "lite": "Zapret2GUI-lite-CMD.zip",
@@ -455,8 +454,9 @@ _PRETTY_NAMES = {
 def download_url(kind: str, tag: str) -> tuple[list[str], str]:
     """(primary-кандидаты по порядку, mirror) URL архива для kind.
 
-    Primary: pretty-имя, затем каноническое (404 на отсутствующем имени не
-    ломает обновление). Зеркало jsDelivr - только каноническое имя."""
+    Primary: pretty-имя (фактический asset GitHub с 0.11), затем каноническое
+    (совместимый fallback; на новых релизах его на GitHub нет). Зеркало
+    jsDelivr - только каноническое имя."""
     fname = {
         "exe": "Zapret2GUI.zip",
         "portable": "Zapret2GUI-portable.zip",
@@ -464,7 +464,7 @@ def download_url(kind: str, tag: str) -> tuple[list[str], str]:
     }[kind]
     gh_base = f"https://github.com/{_REPO}/releases/download/{tag}/"
     primary = [gh_base + n for n in dict.fromkeys(
-        (_PRETTY_NAMES[kind], fname))]
+        (GITHUB_ASSET_NAMES[kind], fname))]
     mirror = (f"https://cdn.jsdelivr.net/gh/{_REPO}@{tag}/"
               f"Windows%20build/{fname}")
     return primary, mirror
