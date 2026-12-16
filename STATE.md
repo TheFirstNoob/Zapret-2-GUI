@@ -49,7 +49,9 @@
 - ~~P2: engine guard~~ — ИСПРАВЛЕНО 16.12: пустой `lua_compat_ver` даёт warning/`compatible=false`; `winws2.exe` fallback в корне; tester блокирует `ws_fixer` на неподходящем движке; `REQUIRED_LUA` +2 файла. Тесты: `test_engine_compat.py` (+4).
 - ~~P2/P3: list-cdn-fix / blobs README / hosts EOL-дата / lite manual README~~ — ИСПРАВЛЕНО 16.12: `list-cdn-fix.txt` убран из bundled (не подключён к пресетам); `blobs/README.txt` переписан по инвентарю (+тест); `hosts.txt` — CRLF и дата 2026-12-08, README Discord-пины исправлены (+тест); lite README сохраняет `games.json`/списки игр (+тест). Осталось live `presets/custom.txt` (пользовательский файл, не трогаем) и P3.
 - ~~P3: 21 tracked CRLF vs `.gitattributes`~~ — ИСПРАВЛЕНО 16.12: worktree выровнен под `.gitattributes` (остались только легитимные `-text` и eol=crlf файлы), restage чистый.
-- ~~P3: check_arg_file / args_golden / логи тестов / дубли-блобы~~ — ИСПРАВЛЕНО 16.12: `check_arg_file --quoting` + полный вывод в сравнении; golden 24 кейса с `ws:default`/`ws:fixer`; pytest изолирован от repo-лога; удалены 21 неиспользуемый блоб, TLS record test. Остальное — ограничения: live `presets/custom.txt` не трогаем, `.git`/stash/branch не чистили; lite: `games.json` сохраняется вручную, новые builtin не мержатся автоматически.
+- ~~P3: check_arg_file / args_golden / логи тестов / дубли-блобы~~ — ИСПРАВЛЕНО 16.12: `check_arg_file --quoting` + полный вывод в сравнении; golden 24 кейса с `ws:default`/`ws:fixer`; pytest изолирован от repo-лога; удалены 21 неиспользуемый блоб, TLS record test.
+- ~~P3: stash/branch/.git~~ — 16.12: stash `agent-wip-launch-spot` (Sep 13, уже в коде) сохранён в `_analysis/research/stash-agent-wip-launch-spot.patch` и drop; удалена слитая ветка `exp/flowseal-compensate`; `git gc` → .git 295 MiB (история `Windows build` осталась).
+- Ограничения (не блокеры): live `presets/custom.txt` — пользовательский файл, не трогаем; lite: `games.json` сохраняется вручную, новые builtin не мержатся автоматически.
 
 ## Карта документации
 - `AI_DOCS/AGENTS.md` — правила работы агентов; `AI_DOCS/README.md` — индекс (актуальные/исторические).
