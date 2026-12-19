@@ -8,7 +8,7 @@ GUI-обёртка для **Zapret 2** (winws2 / lua-desync) - обход фил
 
 **Статус:** готовится **Pre-Release 0.14** (движок **winws2 1.0.9**, ветка `exp/zapret2-1.0.9`) — она **ещё не опубликована**. Последний опубликованный релиз — **Pre-Release 0.13** (движок **winws2 1.0.8**); готовые сборки — в разделе [Releases](https://github.com/TheFirstNoob/Zapret-2-GUI/releases). Текущее состояние разработки — [STATE.md](STATE.md).
 
-**Что нового в 0.14 (в разработке):** движок winws2 1.0.9 (`wssize_fixer`, обновлённый `standard_success_detector`, `--interpreter`, `applist`); opt-in переключатель `youtube_ws_fixer` (stock wssize_fixer); engine/Lua compatibility guard; исправление HTTP success detector в `auto`; исправления из `main` после 0.13. Подробности — [CHANGELOG.md](CHANGELOG.md).
+**Что нового в 0.14 (в разработке):** движок winws2 1.0.9 (`wssize_fixer`, обновлённый `standard_success_detector`, `--interpreter`, `applist`); `youtube_ws_fixer` включён по умолчанию (stock wssize_fixer, legacy compensate — opt-out); engine/Lua compatibility guard; исправление HTTP success detector в `auto`; исправления из `main` после 0.13. Подробности — [CHANGELOG.md](CHANGELOG.md).
 
 **Что нового в 0.13:** переключатель «YouTube TCP-сегмент» (wssize) для проблем с видео — используется вместе с включённым QUIC; тестовое окно YouTube «с QUIC» и «как браузер» с подбором DNS и отчётом для поддержки; помощник включения QUIC в браузере; lite-варианты с YouTube-сегментом; лёгкий режим Discord/Cloudflare и standalone-фикс; Valorant по умолчанию выключен. Подробности - [CHANGELOG.md](CHANGELOG.md).
 
@@ -458,7 +458,7 @@ python build_lite.py
 
 - [Запрет 2 (zapret2)](https://github.com/bol-van/zapret2) - bol-van, оригинальный проект (движок winws2 и lua)
 - [Flowseal/zapret-discord-youtube](https://github.com/Flowseal/zapret-discord-youtube) - Zapret 1, по сути то, чем пользуется большинство (структура батников, данные, сравнение в тестах)
-- **YouTube TCP-сегмент (wssize)**: техника и [`lua/wssize-compensate.lua`](lua/wssize-compensate.lua) взяты из сборки Flowseal (MIT); в 0.13 это opt-in переключатель; в 0.14 добавлен opt-in stock-режим `wssize_fixer`. См. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- **YouTube TCP-сегмент (wssize)**: техника и [`lua/wssize-compensate.lua`](lua/wssize-compensate.lua) взяты из сборки Flowseal (MIT); в 0.13 это opt-in переключатель; в 0.14 по умолчанию используется stock `wssize_fixer` (как в Flowseal main 25e5ea9), legacy `wssize-compensate` — явный opt-out. См. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - [V3nilla/IPSets-For-Bypass-in-Russia](https://github.com/V3nilla/IPSets-For-Bypass-in-Russia) - CIDR-списки для ipset-обхода
 - [hyperion-cs/dpi-checkers](https://github.com/hyperion-cs/dpi-checkers) - CDN-батарея (набор хостов suite.v2) и идеи диагностики DPI (Apache-2.0)
 - [Runnin4ik/dpi-detector](https://github.com/Runnin4ik/dpi-detector) - данные ASN/DPI-проб (tcp16.json, whitelist_sni.txt) и идея ASN-скана (MIT)

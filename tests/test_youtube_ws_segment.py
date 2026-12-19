@@ -17,6 +17,7 @@ RAW = "!tcp or tcp.Syn or tcp.Rst or tcp.Fin or tcp.PayloadLength>0" \
 
 def test_youtube_ws_config_default_and_types(tmp_path):
     assert config.ConfigManager(tmp_path).load().youtube_ws_segment is False
+    assert config.ConfigManager(tmp_path).load().youtube_ws_fixer is True
     path = tmp_path / "zapret2_config.json"
     for raw, expected in [(True, True), ("on", True), (False, False),
                           ("false", False), ("invalid", False), ([], False)]:
@@ -97,8 +98,11 @@ def test_on_adds_missing_google_tls_blob_for_custom_preset(tmp_path):
 
 
 def _saved_config(root):
+    # Explicit legacy fixer=False keeps these tests focused on the segment flag;
+    # the app default is now stock wssize_fixer (youtube_ws_fixer=True).
     cm = config.ConfigManager(root)
-    assert cm.save(config.AppConfig(youtube_ws_segment=True))
+    assert cm.save(config.AppConfig(youtube_ws_segment=True,
+                                    youtube_ws_fixer=False))
     return config.ConfigManager(root)
 
 
@@ -234,18 +238,20 @@ def test_config_api_persists_ws_fixer_flag(tmp_path, monkeypatch):
     cm = config.ConfigManager(tmp_path)
     monkeypatch.setattr(api_config, "get_config_manager", lambda: cm)
     monkeypatch.setattr(api_config, "checkers_busy", lambda: None)
-    assert api_config.get_config(None)["config"]["youtube_ws_fixer"] is False
-    assert api_config.save_config(None, {"youtube_ws_fixer": "yes"})["status"] == "error"
-    assert api_config.save_config(None, {"youtube_ws_fixer": True})["status"] == "ok"
-    assert config.ConfigManager(tmp_path).load().youtube_ws_fixer is True
+    # 0.14 default: stock wssize_fixer; legacy remains an explicit opt-out.
     assert api_config.get_config(None)["config"]["youtube_ws_fixer"] is True
+    assert api_config.save_config(None, {"youtube_ws_fixer": "yes"})["status"] == "error"
     assert api_config.save_config(None, {"youtube_ws_fixer": False})["status"] == "ok"
     assert config.ConfigManager(tmp_path).load().youtube_ws_fixer is False
+    assert api_config.get_config(None)["config"]["youtube_ws_fixer"] is False
+    assert api_config.save_config(None, {"youtube_ws_fixer": True})["status"] == "ok"
+    assert config.ConfigManager(tmp_path).load().youtube_ws_fixer is True
 
 
 def test_service_args_pass_ws_fixer_mode(tmp_path, monkeypatch):
     cm = config.ConfigManager(tmp_path)
-    assert cm.save(config.AppConfig(youtube_ws_segment=True, youtube_ws_fixer=True))
+    # AppConfig default youtube_ws_fixer=True: new configs get stock fixer.
+    assert cm.save(config.AppConfig(youtube_ws_segment=True))
     cm = config.ConfigManager(tmp_path)
     exe = tmp_path / "bin" / "winws2.exe"
     exe.parent.mkdir()

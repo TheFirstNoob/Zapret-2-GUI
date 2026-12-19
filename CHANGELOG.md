@@ -14,7 +14,7 @@
 
 - Обновлён движок winws2 до **1.0.9**: stock `wssize_fixer`, `--interpreter`, `-#` prefix, `applist`, обновлённый `standard_success_detector`; наши Lua-файлы синхронизированы с 1.0.9, `wssize-compensate.lua`/`zapret-custom.lua` сохранены.
 - Исправлена совместимость YouTube WS-сегмента с 1.0.9: собственный `--wf-raw-filter` больше не добавляется (1.0.9 объединяет его по AND).
-- YouTube WS: добавлен opt-in переключатель `youtube_ws_fixer` — stock `wssize_fixer` 1.0.9 вместо legacy `wssize_compensate`; по умолчанию выключен (legacy), действует только при включённом сегменте.
+- YouTube WS: `youtube_ws_fixer` теперь **включён по умолчанию** — stock `wssize_fixer` 1.0.9 вместо legacy `wssize_compensate` (Flowseal main 25e5ea9, 18.12 перешёл на него и удалил custom Lua). Legacy остаётся явным opt-out; действует только при включённом сегменте. A/B-выигрыш не доказан.
 - Engine/Lua compatibility guard: версия winws2, lua_compat_ver, SHA256 и проверка обязательных Lua в /api/app-info, «О программе» и диагностике.
 - Auto preset: в общий HTTP-профиль добавлен `http_reply` в `--payload`, чтобы новый `standard_success_detector` 1.0.9 реально видел HTTP-ответ (подтверждено debug-логом: `http reply code 301` → `automate: success detected`).
 - Release-инфраструктура 0.14: `release.json.artifacts[].file` = pretty-имя GitHub, `canonical_file` = каноническое имя; release gate проверяет оба. Sidecar — `.sha256` без `.zip`; 0.13-манифест не меняется.

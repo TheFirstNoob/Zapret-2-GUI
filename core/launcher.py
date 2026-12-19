@@ -455,7 +455,7 @@ def _with_youtube_ws_segment(tokens: list[str], lua_dir: Path, lists_dir: Path,
         if blob.is_file():
             extra += ["--blob", f"google_tls:@{blob}"]
     if not fixer:
-        # Legacy-режим (по умолчанию): вендоренный compensate + wssize.
+        # Legacy-режим (opt-out): вендоренный compensate + wssize; default 0.14 = fixer.
         lua_path = rf"@{lua_dir}\wssize-compensate.lua"
         lua_init = f"--lua-init={lua_path}"
         if lua_init not in base and lua_path not in base:

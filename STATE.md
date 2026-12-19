@@ -71,3 +71,4 @@
 - `presets/auto.txt` статичен; `custom.txt` генерируется тестером. Не править `presets/` в рамках UI/аудита без решения.
 - Не запускать голый `pytest` до появления/проверки `pytest.ini`; тесты — только `python -m pytest tests tools/security`.
 - Перед live-операциями (служба/DNS/hosts/task) — явное разрешение и восстановление состояния; не оставлять систему без обхода.
+- Решение 19.12: после Flowseal main 25e5ea9 (18.12) переключён default `youtube_ws_fixer=true` — stock `wssize_fixer` 1.0.9 вместо legacy `wssize_compensate`; legacy остаётся opt-out; A/B-выигрыш не доказан.

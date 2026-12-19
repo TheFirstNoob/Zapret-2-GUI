@@ -33,7 +33,7 @@ class AppConfig:
     dns_reserve_primary: str = "1.1.1.1"
     dns_reserve_secondary: str = "1.0.0.1"
     youtube_ws_segment: bool = False
-    youtube_ws_fixer: bool = False      # True = stock wssize_fixer 1.0.9; False = legacy compensate
+    youtube_ws_fixer: bool = True       # 0.14 default: stock wssize_fixer 1.0.9; False = legacy compensate
 
 
 DEFAULT_PROFILE = "default"

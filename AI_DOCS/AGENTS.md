@@ -23,7 +23,7 @@
 - Имя блоба — Lua identifier (не с цифры). C-side `--payload` по умолчанию `all`; Lua-функции без `:payload=` матчат только known-payload.
 - `tcp_ts` — только на fake, не на multisplit (PAWS). `nodrop` не ставить на SNI-блоки.
 - Позиции `pos` в CLI zero-based; одиночный `pos=1` валиден. `--wf-raw-filter` в 1.0.9 объединяется с базовым фильтром по AND; WS-сегмент свой raw-filter не добавляет.
-- WS-режим: `youtube_ws_fixer=true` — stock `wssize_fixer` только при `engine==1.0.9`; default `false` = legacy `wssize-compensate`. Менять default без A/B нельзя.
+- WS-режим: с 0.14 default `youtube_ws_fixer=true` — stock `wssize_fixer` (только при `engine==1.0.9`, как Flowseal main 25e5ea9); `false` = legacy `wssize-compensate` (opt-out). A/B-выигрыш не доказан; возвращать default без нового A/B нельзя.
 
 ### Служба и процессы
 - `zapret2` — winws2.exe напрямую; binPath/чтение — Win32 API; `sc qc` для длинных путей не показатель. Перед stop/remove понять, чей процесс; winws2 гасить только по path/ownership.

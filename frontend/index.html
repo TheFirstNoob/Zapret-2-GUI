@@ -347,9 +347,9 @@
 
                 <div class="param-row" id="youtubeWsFixerRow">
                   <div class="param-main">
-                    <div class="param-title">YouTube WS: stock wssize_fixer (1.0.9)<button type="button" class="param-help" aria-label="Пояснение: stock wssize_fixer" data-popover-title="YouTube WS: stock wssize_fixer" data-popover="Экспериментальный режим для 1.0.9: вместо вендоренного wssize-compensate используется штатный wssize_fixer. Действует только при включённом YouTube TCP-сегменте. Требует winws2 1.0.9; при сомнениях оставьте выключенным (legacy compensate). После переключения перезапустите обход.">?</button><span class="param-tag">experiment</span></div>
-                    <div class="param-desc">Только для включённого сегмента. Выключено — legacy compensate (по умолчанию).</div>
-                    <div class="param-hint">Stock-режим 1.0.9; A/B-выигрыш пока не доказан.</div>
+                    <div class="param-title">YouTube WS: stock wssize_fixer (1.0.9)<button type="button" class="param-help" aria-label="Пояснение: stock wssize_fixer" data-popover-title="YouTube WS: stock wssize_fixer" data-popover="Режим по умолчанию для 1.0.9: штатный wssize_fixer вместо вендоренного wssize-compensate. Действует только при включённом YouTube TCP-сегменте. Требует winws2 1.0.9; выключение возвращает legacy wssize-compensate. После переключения перезапустите обход.">?</button><span class="param-tag">default</span></div>
+                    <div class="param-desc">Только для включённого сегмента. Включено — stock wssize_fixer (по умолчанию); выключение — legacy compensate.</div>
+                    <div class="param-hint">Stock-режим 1.0.9 (как у Flowseal main); A/B-выигрыш пока не доказан.</div>
                   </div>
                   <div class="param-ctl"><label class="switch"><input type="checkbox" id="toggleYoutubeWsFixer"><span class="switch-track"><span class="switch-knob"></span></span></label></div>
                 </div>
