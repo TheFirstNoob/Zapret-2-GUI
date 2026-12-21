@@ -28,6 +28,8 @@ def test_hosts_file_is_valid_and_unique():
     assert "claude.ai" in entries
     assert "gemini.google.com" in entries
     assert "grok.com" in entries
+    github = {h: v for h, v in entries.items() if h.endswith("githubusercontent.com")}
+    assert github and all(v.startswith("185.199.108.133 ") for v in github.values())
 
 
 def test_hosts_discord_media_pins_are_official_cloudflare():
@@ -47,4 +49,4 @@ def test_hosts_ai_entries_use_expected_proxy_ips():
 def test_hosts_file_eol_consistent_and_date_current():
     raw = (ROOT / "hosts.txt").read_bytes()
     assert raw.count(b"\n") == raw.count(b"\r\n") > 0
-    assert "обновлён 2026-12-08" in raw.decode("utf-8")
+    assert "обновлён 2026-12-21" in raw.decode("utf-8")
