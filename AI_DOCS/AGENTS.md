@@ -1,15 +1,15 @@
 # AGENTS.md — Zapret 2 GUI: правила работы
 
-> Обновлено 2026-12-16. **Текущее состояние — только в [`../STATE.md`](../STATE.md).** Этот файл — правила; при противоречии верить STATE.md, коду и git.
-> Сейчас: опубликован **Pre-Release 0.13** (winws2 1.0.8); в ветке `exp/zapret2-1.0.9` готовится **0.14 Pre-Release** (winws2 1.0.9), она **не опубликована**. В `VERSION`, `core/config.py`, `version_info.txt`, `release.json` пока 0.13 — намеренно.
+> Обновлено 2026-12-22. **Текущее состояние — только в [`../STATE.md`](../STATE.md).** Этот файл — правила; при противоречии верить STATE.md, коду и git.
+> Сейчас: опубликован **Pre-Release 0.13** (winws2 1.0.8); 0.14 Pre-Release (winws2 1.0.9) **не опубликована**. `main` == `exp/zapret2-1.0.9` == `9f45b14` (22.12); в `VERSION`, `core/config.py`, `version_info.txt`, `release.json` пока 0.13 — намеренно.
 
 ## 0. Границы состояния
 
 - **Опубликованное:** GitHub Release `Pre-Release-0.13` → тег `435b491`, winws2 1.0.8 (657 920 B, `9118b6b6…bed6`), 8 pretty-ассетов. Релиз immutable; не менять 0.13-архивы, `release.json`, `release.json.sig`, тег.
-- **Готовится:** ветка `exp/zapret2-1.0.9` (== origin), содержит `main` как предка + текущие 0.14-правки; winws2 1.0.9 (667 136 B, `9f03a077…ed2d`, lua_compat 6).
-- **`main`** @ `d7b7854` — 56 пост-релизных коммитов сверх тега, тоже 0.13/1.0.8; в 0.13-ассеты они не входят. **Не merge 0.14 в main и не менять `main/VERSION` / `main/release.json` на 0.14** без готового релиза и решения владельца: клиенты могут получить раннее уведомление.
-- `exp` уже содержит `main` как предка. Синхронизация сейчас не требуется; новые main-коммиты — только merge main→exp, не наоборот.
-- Проверки на HEAD (2026-12-16): **589 passed** + **47 security**; compileall/args_golden/check_arg_file/js_bundle/status_contract/api_smoke — OK; CI на HEAD зелёный.
+- **0.14 (не опубликована):** `main` == `exp/zapret2-1.0.9` == `9f45b14` (22.12 fast-forward); winws2 1.0.9 (667 136 B, `9f03a077…ed2d`, lua_compat 6).
+- **`main` уже содержит 0.14-код**, но `main/VERSION` и `main/release.json` пока **0.13** — намеренно. Не менять `VERSION` / `release.json` / тег на 0.14 без готового релиза и решения владельца: клиенты могут получить раннее уведомление.
+- Ветки `main` и `exp` синхронны; дальнейшие правки — в exp, затем fast-forward в main по решению владельца.
+- Проверки на HEAD (22.12): **589 passed** + **47 security**; compileall/args_golden/check_arg_file/js_bundle/status_contract/api_smoke — OK; CI на HEAD зелёный.
 
 ## 1. Железные правила
 

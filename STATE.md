@@ -1,25 +1,25 @@
 # STATE — Zapret 2 GUI
 
-> Обновлено: 2026-12-16. Это единственный вход в текущее состояние проекта. Документы в `AI_DOCS/` — правила/история; если они противоречат этому файлу или git — истина здесь и в коде.
+> Обновлено: 2026-12-22. Это единственный вход в текущее состояние проекта. Документы в `AI_DOCS/` — правила/история; если они противоречат этому файлу или git — истина здесь и в коде.
 
 ## Состояния
 
 ### Опубликовано (GitHub Releases)
 - **Pre-Release 0.13** — тег `Pre-Release-0.13` → `435b491` (2026-11-30). Движок **winws2 1.0.8** (657 920 B, SHA-256 `9118b6b6…bed6`). 8 pretty-ассетов; все хэши/подпись сходятся; 13 тегов ↔ 13 релизов.
 - Опубликованные 0.13-архивы и `release.json`/`.sig` на `main` не трогать: release immutable. Это источник для обновлений пользователей.
-- `main` @ `d7b7854` (default) — 56 коммитов после тега (пост-релизные правки, в 0.13-ассеты не входят); в файлах всё ещё 0.13 и 1.0.8. Обновления идут по подписанному `release.json` = 0.13; fallback — `main/VERSION`.
+- `main` @ `9f45b14` (default; 22.12 fast-forward до `exp/zapret2-1.0.9`) — содержит весь 0.14-код и winws2 1.0.9. Публичные `VERSION`/`release.json` всё ещё 0.13, поэтому канал обновлений не изменился: обновления идут по подписанному `release.json` = 0.13; fallback — `main/VERSION`.
 
 ### Готовится: 0.14 Pre-Release (НЕ опубликована)
-- Ветка `exp/zapret2-1.0.9` = origin; содержит `main` как предка + правки 16.12 (docs/STATE, manifest, research decision, tester WS flags). Движок **winws2 1.0.9** (667 136 B, SHA-256 `9f03a077…ed2d`, lua_compat 6).
+- Ветка `exp/zapret2-1.0.9` == `main` == `9f45b14` (origin; 22.12 fast-forward) — весь 0.14-код (16–22.12: engine guard, manifest, WS, ipset, hosts, UI hint). Движок **winws2 1.0.9** (667 136 B, SHA-256 `9f03a077…ed2d`, lua_compat 6).
 - В файлах `VERSION`, `core/config.py`, `version_info.txt`, `release.json` пока **0.13** — это намеренно: не бампать и не менять `main/release.json`/тег до готовности, иначе старые клиенты могут получить раннее уведомление о несуществующем обновлении.
 - В README/AI_DOCS эта ветка описывается как **0.14 Pre-Release (в разработке)**; последний опубликованный — 0.13 на 1.0.8.
-- `exp` уже синхронизирован с `main`; без явного разрешения владельца не merge в main и не менять публичные файлы версии.
-- 16.12 в exp запушены: docs/STATE, pytest scope, manifest asset names, YouTube WS/QUIC research decision, tester WS-флаги. `main`/тег/`release.json` не изменены.
+- `main` и `exp` синхронны (9f45b14); дальше — правки в exp и fast-forward в main по решению владельца. Публичные `VERSION`/`release.json`/тег не менять до финального релизного коммита.
+- 16–22.12 в exp/main запушены: docs/STATE, pytest scope, manifest asset names, WS/QUIC research decision, tester WS-флаги, ipset, wssize_fixer default, hosts-пин, QUIC-подсказка. `main`/тег/`release.json` не изменены.
 
-## Проверки (2026-12-16)
-- После WS-фикса 16.12: `python -m pytest -q tests` → **589 passed**; `python -m pytest -q tools/security` → **47 passed**; 0 skipped/xfailed. `pytest --collect-only` → 636 (589+47), без `_analysis`. `compileall` OK.
-- compileall OK; args golden OK (22 кейса); check_arg_file 11/11 + `--quoting` 5/5; js_bundle_check OK (12 parts, 230 175 B); status_contract OK; api_smoke OK (28 GET / 46 POST).
-- CI для `f2d6b3b`: run `49789694951` success. Ранее: run `49696663886` (ad40bcf) и 4 предыдущих из HANDOFF — success.
+## Проверки (2026-12-22, HEAD 9f45b14)
+- `python -m pytest -q tests` → **589 passed**; `python -m pytest -q tools/security` → **47 passed**; 0 skipped/xfailed. `pytest --collect-only` → 636 (589+47), без `_analysis`. `compileall` OK.
+- args golden OK; check_arg_file 11/11 + `--quoting` 5/5; js_bundle_check OK; status_contract OK; api_smoke OK.
+- CI для `9f45b14`: run `51012636335` success; для `75a4024`: run `50719931963` success; ранее `f2d6b3b` run `49789694951` success.
 - winws2 1.0.9 = official x86_64; 3 DLL и 6 stock Lua byte-identical official 1.0.9; `EXPECTED_ENGINE=1.0.9`, `EXPECTED_LUA_COMPAT=6`.
 - Live desktop copy: `ad40bcf`, winws2 1.0.9; `zapret2` Running, `service_run.conf` (117 токенов) = текущей сборке args; live config default, WS выключен. После инцидента 16.12: DiscordFix восстановлен (enabled, .127, task Running, helper/DNS :53, 12 NRPT).
 

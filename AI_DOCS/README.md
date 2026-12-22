@@ -41,8 +41,8 @@
 ## Состояние (кратко; истина — STATE.md)
 
 - Опубликовано: Pre-Release 0.13, тег `435b491`, winws2 1.0.8 (657 920 B, `9118b6b6…bed6`), 8 pretty-ассетов.
-- Ветка `exp/zapret2-1.0.9`: будущая 0.14 Pre-Release, winws2 1.0.9 (667 136 B, `9f03a077…ed2d`, lua_compat 6), **не опубликована**.
-- `main` @ `d7b7854`: 56 коммитов после тега, 0.13/1.0.8; в 0.13-ассеты не входят.
+- Ветка `exp/zapret2-1.0.9` == `main` @ `9f45b14` (22.12 fast-forward): 0.14 Pre-Release, winws2 1.0.9 (667 136 B, `9f03a077…ed2d`, lua_compat 6), **не опубликована**.
+- `main` уже содержит 0.14-код; `VERSION`/`release.json` пока 0.13 — публичный канал обновлений не изменён.
 - В `VERSION`, `core/config.py`, `version_info.txt`, `release.json` пока 0.13 — намеренно до готовности 0.14.
 - Тесты на HEAD: 589 passed + 47 security; CI зелёный.
 
