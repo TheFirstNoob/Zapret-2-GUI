@@ -338,9 +338,9 @@
 
                 <div class="param-row">
                   <div class="param-main">
-                    <div class="param-title">YouTube TCP-сегмент<button type="button" class="param-help" aria-label="Пояснение: YouTube TCP-сегмент" data-popover-title="YouTube TCP-сегмент (эксперимент)" data-popover="Добавляет в текущую выбранную стратегию отдельный профиль для googlevideo.com TCP/443: ранний захват по кэшу имени, wssize + компенсация ACK и штатный fake/multisplit. Работает с любой стратегией из списка. Это дополнение к QUIC, а не замена: на проблемных сетях видео идёт только по QUIC, поэтому без включённого QUIC сегмент не поможет. Включайте, если YouTube не грузит, а остальное работает; после включения перезапустите обход.">?</button><span class="param-tag">wssize</span></div>
+                    <div class="param-title">YouTube TCP-сегмент<button type="button" class="param-help" aria-label="Пояснение: YouTube TCP-сегмент" data-popover-title="YouTube TCP-сегмент (эксперимент)" data-popover="Добавляет в текущую выбранную стратегию отдельный профиль для googlevideo.com TCP/443: ранний захват по кэшу имени, wssize + компенсация ACK и штатный fake/multisplit. Работает с любой стратегией из списка. Это дополнение к QUIC, а не замена: на проблемных сетях видео идёт только по QUIC, поэтому без включённого QUIC сегмент не поможет. Универсального решения для проблемного QUIC-пути в программе пока нет. Включайте, если YouTube не грузит, а остальное работает; после включения перезапустите обход.">?</button><span class="param-tag">wssize</span></div>
                     <div class="param-desc">Экспериментальный TCP/443-профиль для googlevideo; только вместе с включённым QUIC.</div>
-                    <div class="param-hint">Применится после перезапуска. Без QUIC не поможет — это дополнение, а не замена.</div>
+                    <div class="param-hint">Применится после перезапуска. Это дополнение к QUIC, а не замена: сначала проверьте <a href="#diagnostics">Проверка системы</a> → «QUIC в вашем браузере». Универсального фикса QUIC-пути пока нет.</div>
                   </div>
                   <div class="param-ctl"><label class="switch"><input type="checkbox" id="toggleYoutubeWs"><span class="switch-track"><span class="switch-knob"></span></span></label></div>
                 </div>
@@ -518,7 +518,7 @@
             <div class="stack">
               <div class="diag-tip">
                 <b>YouTube открывается, а ролик не идёт</b>
-                <span>Попробуйте «Открыть с QUIC» в карточке YouTube ниже. Если не помогает — включите «YouTube TCP-сегмент» в «Параметрах запуска» на Главной (любая штатная стратегия) и перезапустите обход. Важно: сегмент — дополнение к QUIC, а не замена. На проблемных сетях видео идёт только по QUIC, поэтому без включённого QUIC он не поможет.</span>
+                <span>Попробуйте «Открыть с QUIC» в карточке YouTube ниже. Если не помогает — включите «YouTube TCP-сегмент» в «Параметрах запуска» на Главной (любая штатная стратегия) и перезапустите обход. Важно: сегмент — дополнение к QUIC, а не замена. На проблемных сетях видео идёт только по QUIC, поэтому без включённого QUIC он не поможет. Если и это не помогло — это может быть непокрытый случай: универсального решения для проблемного QUIC-пути пока нет. Соберите отчёт в карточке YouTube.</span>
               </div>
               <section id="yqbrPanel" aria-labelledby="yqbrTitle">
                 <h3 class="panel-title" id="yqbrTitle">QUIC в вашем браузере<button type="button" class="param-help" aria-label="Пояснение: QUIC в браузере" data-popover-title="QUIC в вашем браузере" data-popover="Скопируйте адрес флагов для своего браузера и вставьте его в адресную строку (Ctrl+L). Включите enable-quic → Enabled и перезапустите браузер. Программа сама не меняет флаги, профиль или настройки.">?</button></h3>
