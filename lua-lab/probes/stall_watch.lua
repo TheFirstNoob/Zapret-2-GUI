@@ -27,11 +27,11 @@ local function write_event(event, rest)
     if type(DLOG) == "function" then DLOG("stall_watch " .. line) end
 end
 
-local function fmt_peer(dis)
-    if not dis then return "-" end
-    if dis.ip then return tostring(dis.ip.ip_dst or "-") end
-    if dis.ip6 then return tostring(dis.ip6.ip6_dst or "-") end
-    return "-"
+local function phase_str(st)
+    if st.sh then return "post_sh" end
+    if st.ch then return "post_ch" end
+    if st.quic_initial then return "quic" end
+    return "pre_ch"
 end
 
 -- State is per conntrack flow (track.lua_state), so it survives the whole video.
@@ -58,13 +58,13 @@ function stall_watch(ctx, d)
             proto = dis.tcp and "tcp" or "udp",
             bytes_in = 0, bytes_out = 0, pkts_in = 0, pkts_out = 0,
             gap_s = gap_s, progress_s = progress_s,
-            last_data_dt = nil, last_progress_dt = dt,
+            last_in_dt = nil, last_out_dt = nil, last_progress_dt = dt,
             first_data = false, ch = false, sh = false,
             quic_initial = false, rst = false, fin_out = false, fin_in = false,
         }
         d.track.lua_state.stall_watch = st
-        write_event("flow_start", string.format("id=%d proto=%s peer=%s dt=%.3f host=%s",
-            st.id, st.proto, fmt_peer(dis), dt, tostring(d.track.hostname or "-")))
+        write_event("flow_start", string.format("id=%d proto=%s dt=%.3f host=%s",
+            st.id, st.proto, dt, tostring(d.track.hostname or "-")))
     end
 
     if dis.tcp then
@@ -85,17 +85,19 @@ function stall_watch(ctx, d)
     end
 
     if plen > 0 then
-        -- Detect a gap before folding this payload packet in, across directions.
-        if st.last_data_dt and (dt - st.last_data_dt) >= st.gap_s then
-            local gap = dt - st.last_data_dt
-            st.stalls = (st.stalls or 0) + 1
-            write_event("data_gap", string.format(
-                "id=%d dir=%s gap_s=%.3f dt=%.3f bytes_in=%d bytes_out=%d phase=%s host=%s",
-                st.id, dir, gap, dt, st.bytes_in, st.bytes_out,
-                st.sh and "post_sh" or (st.ch and "post_ch" or "pre_ch"),
-                tostring(d.track.hostname or "-")))
+        -- Video stalls are about inbound data: only inbound payload gaps are logged.
+        if not outgoing then
+            if st.last_in_dt and (dt - st.last_in_dt) >= st.gap_s then
+                st.stalls = (st.stalls or 0) + 1
+                write_event("data_gap", string.format(
+                    "id=%d dir=in gap_s=%.3f dt=%.3f bytes_in=%d bytes_out=%d phase=%s host=%s",
+                    st.id, dt - st.last_in_dt, dt, st.bytes_in, st.bytes_out,
+                    phase_str(st), tostring(d.track.hostname or "-")))
+            end
+            st.last_in_dt = dt
+        else
+            st.last_out_dt = dt
         end
-        st.last_data_dt = dt
 
         if outgoing then st.bytes_out = st.bytes_out + plen; st.pkts_out = st.pkts_out + 1
         else st.bytes_in = st.bytes_in + plen; st.pkts_in = st.pkts_in + 1 end
@@ -123,7 +125,7 @@ function stall_watch(ctx, d)
         write_event("progress", string.format(
             "id=%d dt=%.3f in=%d out=%d pkts_in=%d pkts_out=%d phase=%s",
             st.id, dt, st.bytes_in, st.bytes_out, st.pkts_in, st.pkts_out,
-            st.sh and "post_sh" or (st.ch and "post_ch" or "pre_ch")))
+            phase_str(st)))
     end
 
     return VERDICT_PASS
