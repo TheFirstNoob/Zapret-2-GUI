@@ -19,6 +19,7 @@
 ## Карта
 
 - [`BASELINE-2026-12-24.md`](BASELINE-2026-12-24.md) — что сейчас реально запущено и какие тогглы выключены.
+- [`CDN-TSPU-MAP.md`](CDN-TSPU-MAP.md) — host → IP → PTR-кластер: сопоставление старых логов и инцидента 22:35 (кандидат: `ncamsa`/`tzamsa` плохие, локальный GGC хорош).
 - [`HYPOTHESES.md`](HYPOTHESES.md) — идеи из отчётов SOL/DeepSeek 30.11.2026, наши прежние находки и новые направления, с приоритетом.
 - [`MEASUREMENT_PLAN.md`](MEASUREMENT_PLAN.md) — event-driven black box вместо 3-часового мониторинга.
 - [`EXPERIMENT_PROTOCOL.md`](EXPERIMENT_PROTOCOL.md) — как планировать пробы и какие метрики писать, чтобы не спутать флак с эффектом.
