@@ -20,6 +20,7 @@
 
 - [`BASELINE-2026-12-24.md`](BASELINE-2026-12-24.md) — что сейчас реально запущено и какие тогглы выключены.
 - [`HYPOTHESES.md`](HYPOTHESES.md) — идеи из отчётов SOL/DeepSeek 30.11.2026, наши прежние находки и новые направления, с приоритетом.
+- [`MEASUREMENT_PLAN.md`](MEASUREMENT_PLAN.md) — event-driven black box вместо 3-часового мониторинга.
 - [`EXPERIMENT_PROTOCOL.md`](EXPERIMENT_PROTOCOL.md) — как планировать пробы и какие метрики писать, чтобы не спутать флак с эффектом.
 - [`probes/`](probes/) — пассивные Lua-наблюдатели из старых отчётов SOL (черновики, не проверены на 1.0.9 live).
 
