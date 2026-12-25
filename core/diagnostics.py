@@ -21,8 +21,12 @@ from core.config import AppConfig, DEFAULT_PROFILE, VERSION
 from core.engine_compat import engine_compat_info
 from core.launcher import build_args_from_preset, validate_args
 from core.tester import QUIC_QUIRK_DOMAINS
-from core.utils import (known_desktop_dir, short_path, windivert_image_dead,
-                        windivert_image_path, windivert_service_state)
+from core.path_checks import (LOCATION_DESKTOP, LOCATION_DOCUMENTS,
+                              LOCATION_DOWNLOADS, LOCATION_TEMP,
+                              PATH_OK_ASCII, PATH_OK_SHORT83,
+                              install_path_status, launch_location_status)
+from core.utils import (windivert_image_dead, windivert_image_path,
+                        windivert_service_state)
 
 _HOSTS_PATH = Path(r"C:\Windows\System32\drivers\etc\hosts")
 
@@ -225,9 +229,10 @@ def _check_service() -> Check:
 
 def _check_path(root_dir: Path) -> Check:
     s = str(root_dir)
-    if all(ord(c) < 128 for c in s):
+    status = install_path_status(root_dir)
+    if status == PATH_OK_ASCII:
         return Check("path", "Путь установки", "ok", s)
-    if str(short_path(root_dir)) != s:
+    if status == PATH_OK_SHORT83:
         return Check("path", "Путь установки", "ok",
                      f"{s} - кириллица в пути; основной запуск через @conf "
                      "(длинные пути) работает, 8.3-имена доступны для "
@@ -290,32 +295,25 @@ def _check_launch_spot(root_dir: Path) -> Check:
     """Болевые места запуска (0.8): из архива (временная папка), Загрузки
     (MOTW), Документы (синхронизация), рабочий стол напрямую (замусоривание)."""
     s = str(root_dir)
-    low = s.lower() + "\\"
-    try:
-        import tempfile as _tempfile
-        in_temp = root_dir.resolve().is_relative_to(
-            Path(_tempfile.gettempdir()).resolve())
-    except OSError:
-        in_temp = False
-    if in_temp:
+    kind = launch_location_status(root_dir)
+    if kind == LOCATION_TEMP:
         return Check("launch_spot", "Расположение программы", "fail",
                      "программа запущена из архива (временная папка): данные будут "
                      "потеряны при её очистке. Распакуйте ZIP в отдельную папку и "
                      "запускайте оттуда",
                      tech="exe_dir inside %TEMP%")
-    if "\\downloads\\" in low or low.rstrip("\\").endswith("\\downloads"):
+    if kind == LOCATION_DOWNLOADS:
         return Check("launch_spot", "Расположение программы", "warn",
                      "папка Загрузки: файлы несут пометку «из интернета» (антивирус "
                      "агрессивнее) и часто чистятся - лучше отдельная папка, "
                      "например C:\\Zapret2GUI\\",
                      tech="exe_dir inside Downloads")
-    if "\\documents\\" in low or low.rstrip("\\").endswith("\\documents"):
+    if kind == LOCATION_DOCUMENTS:
         return Check("launch_spot", "Расположение программы", "warn",
                      "папка Документы может синхронизироваться (OneDrive) и "
                      "блокировать файлы - лучше папка вне синхронизации",
                      tech="exe_dir inside Documents")
-    desktop = known_desktop_dir()
-    if desktop and root_dir == desktop:
+    if kind == LOCATION_DESKTOP:
         return Check("launch_spot", "Расположение программы", "warn",
                      "программа лежит прямо на рабочем столе: при первом обновлении "
                      "данных рядом появятся папки и файлы программы - стол замусорится. "

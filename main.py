@@ -21,7 +21,10 @@ if not getattr(sys, "frozen", False):
 from core.admin import is_admin, relaunch_as_admin
 from core.applog import log as _applog
 from core.config import VERSION
-from core.utils import known_desktop_dir, short_path
+from core.path_checks import (
+    LOCATION_DESKTOP, LOCATION_DOCUMENTS, LOCATION_DOWNLOADS, LOCATION_TEMP,
+    PATH_WARN_NONASCII_NO83, install_path_status, launch_location_status,
+)
 
 
 _DATA_DIRS = ["bin", "blobs", "lua", "presets", "lists", "windivert", "frontend"]
@@ -86,25 +89,14 @@ def _strip_portable_motw() -> None:
             pass
 
 
-def _warn_if_bad_path(exe_dir: Path) -> bool:
-    """True, если путь установки приемлем (больше НЕ блокируем запуск).
-
-    ASCII-путь (с пробелами) безопасен - лаунчеры квотируют. Не-ASCII:
-    основной запуск идёт через @conf (длинные пути; Cygwin раскрывает @file
-    до main), а bat-фолбэк при отсутствии 8.3 пишется UTF-8+chcp - поэтому
-    не пугаем MessageBox'ом, только пишем в лог (ревью 18.10)."""
-    s = str(exe_dir)
-    if all(ord(c) < 128 for c in s):
-        return True
-    if str(short_path(exe_dir)) != s:
-        return True  # 8.3-имена есть (нужны только bat-фолбэку)
-    try:
-        from core.applog import log as _applog
-        _applog("launch", f"WARN: не-ASCII путь без 8.3: {exe_dir} - "
-                          "основной запуск через @conf; bat-фолбэк UTF-8+chcp")
-    except Exception:
-        pass
-    return True
+def _log_path_warning(root_dir: Path) -> None:
+    """Не-ASCII путь без 8.3: пишем в лог, но запуск НЕ блокируем."""
+    if install_path_status(root_dir) == PATH_WARN_NONASCII_NO83:
+        try:
+            _applog("launch", f"WARN: не-ASCII путь без 8.3: {root_dir} - "
+                              "основной запуск через @conf; bat-фолбэк UTF-8+chcp")
+        except Exception:  # noqa: BLE001 - диагностика не роняет старт
+            pass
 
 
 def _copy_data_dir(src_dir: Path, dst_dir: Path, top: str) -> None:
@@ -347,22 +339,20 @@ def _log_layout(root_dir: Path) -> None:
     _applog("layout", f"data_version: marker={marker!r} app={VERSION!r}")
 
 
-def _check_launch_location(exe_dir: Path) -> None:
+def _check_launch_location(root_dir: Path) -> None:
     """Предупреждения о «болевых» местах запуска (0.8): архив/временная папка
     и рабочий стол напрямую - важные; Загрузки/Документы - некритичные
     (есть чек в «Проверке системы»)."""
+    kind = launch_location_status(root_dir)
+    if kind == "ok":
+        return
+
     def show(msg: str) -> None:
         ctypes.windll.user32.MessageBoxW(
             0, msg, "Zapret2 - предупреждение", 0x30)
 
-    s = str(exe_dir)
-    low = s.lower() + "\\"
-    try:
-        in_temp = exe_dir.resolve().is_relative_to(
-            Path(tempfile.gettempdir()).resolve())
-    except OSError:
-        in_temp = False
-    if in_temp:
+    s = str(root_dir)
+    if kind == LOCATION_TEMP:
         show(
             "Программа запущена из архива (временная папка):\n\n"
             f"{s}\n\n"
@@ -371,8 +361,7 @@ def _check_launch_location(exe_dir: Path) -> None:
             "Распакуйте ZIP в отдельную папку (например C:\\Zapret2GUI\\) "
             "и запускайте программу оттуда.")
         return
-    desktop = known_desktop_dir()
-    if desktop and exe_dir == desktop:
+    if kind == LOCATION_DESKTOP:
         show(
             "Программа запущена прямо с рабочего стола.\n\n"
             "При первом обновлении данных рядом с программой появятся папки "
@@ -380,20 +369,19 @@ def _check_launch_location(exe_dir: Path) -> None:
             "Создайте папку (например C:\\Zapret2GUI\\), перенесите программу "
             "туда и запускайте из подпапки.")
         return
-    if "\\downloads\\" in low or low.rstrip("\\").endswith("\\downloads"):
+    if kind == LOCATION_DOWNLOADS:
         show(
             "Программа запущена из папки Загрузки.\n\n"
             "Файлы из браузера несут пометку «из интернета» - антивирус проверяет "
             "их агрессивнее, а папка часто чистится. Рекомендую перенести "
             "программу в отдельную папку (например C:\\Zapret2GUI\\).")
         return
-    if "\\documents\\" in low or low.rstrip("\\").endswith("\\documents"):
+    if kind == LOCATION_DOCUMENTS:
         show(
             "Программа запущена из папки Документы.\n\n"
             "Папка может синхронизироваться (OneDrive) и блокировать файлы "
             "программы во время записи. Рекомендую отдельную папку вне "
             "синхронизации (например C:\\Zapret2GUI\\).")
-        return
 
 
 def _acquire_single_instance() -> bool:
@@ -719,8 +707,7 @@ def main_gui() -> None:
     _log_layout(root_dir)
 
     if getattr(sys, "frozen", False):
-        if not _warn_if_bad_path(root_dir):
-            return
+        _log_path_warning(root_dir)
         _check_launch_location(root_dir)
 
     app_token = secrets.token_hex(16)
