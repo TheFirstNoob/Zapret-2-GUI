@@ -222,6 +222,7 @@ def run_update_worker(kind: str, tag: str, info: dict) -> None:
                             discord_alt=ctrl_cfg.discord_alt,
                             youtube_ws_segment=getattr(ctrl_cfg, "youtube_ws_segment", False),
                             youtube_ws_fixer=getattr(ctrl_cfg, "youtube_ws_fixer", False),
+                            youtube_stall_watch=getattr(ctrl_cfg, "youtube_stall_watch", False),
                         )
                         if not ok_c:
                             result["restart_error"] = str(msg_c or "обход не запустился")
