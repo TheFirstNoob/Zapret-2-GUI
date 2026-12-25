@@ -40,6 +40,7 @@ def get_config(ctx: AppContext) -> dict:
         "discord_alt": cfg.discord_alt,
         "youtube_ws_segment": cfg.youtube_ws_segment,
         "youtube_ws_fixer": cfg.youtube_ws_fixer,
+        "youtube_stall_watch": cfg.youtube_stall_watch,
         "dns_main_primary": cfg.dns_main_primary,
         "dns_main_secondary": cfg.dns_main_secondary,
         "dns_reserve_primary": cfg.dns_reserve_primary,
@@ -114,6 +115,11 @@ def save_config(ctx: AppContext, data: dict) -> dict:
             if not isinstance(value, bool):
                 return {"status": "error", "message": "youtube_ws_fixer должен быть boolean"}
             new_cfg.youtube_ws_fixer = value
+        if "youtube_stall_watch" in data:
+            value = data["youtube_stall_watch"]
+            if not isinstance(value, bool):
+                return {"status": "error", "message": "youtube_stall_watch должен быть boolean"}
+            new_cfg.youtube_stall_watch = value
         if "tour_done" in data:
             new_cfg.tour_done = bool(data["tour_done"])
         if "notice_done" in data:

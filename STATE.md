@@ -74,3 +74,9 @@
 - Решение 19.12: после Flowseal main 25e5ea9 (18.12) переключён default `youtube_ws_fixer=true` — stock `wssize_fixer` 1.0.9 вместо legacy `wssize_compensate`; legacy остаётся opt-out; A/B-выигрыш не доказан.
 - 21.12: GitHub-пин в `hosts.txt` и системном hosts обновлён `151.101.66.132` → `185.199.108.133` (старый Fastly-пин с 30.08 имел jitter/таймауты); backup hosts — `_analysis/hosts-backup-2026-12-21-before-github-pin.txt`.
 - Решение 22.12: A/B для нового `ipset-all` не требуется (список как есть, включается только «Общим IP-обходом» вручную); `youtube_ws_fixer=true` оставляем. Проблема QUIC-пути не решена — в UI добавлена подсказка и ссылка на диагностику QUIC; универсального фикса нет.
+
+## 25.12 — YouTube stall-watch (0.14, opt-in)
+- Добавлен переключатель `youtube_stall_watch` (default false) + UI-строка «YouTube: диагностика обрывов»: пишет локальный `logs/youtube_stall_watch/stall_watch.log` (host, IP, CH/SH, QUIC, bytes, gap, RST/FIN; только YouTube-домены).
+- Inbound 443 захватывается не глобально, а через `--wf-raw-part` по 78 Google/GGC IPv4-префиксам (полный goog.json упирается в лимит WinDivert — ERROR_INVALID_PARAMETER 87; проверено прямым WinDivertOpen).
+- Это диагностика для сбора пользовательских данных, не фикс; лог локальный, без автоотправки. Runtime-проверка: flow_start/ch/first_data/sh/fin для rr5---sn-5hne6nsz; google.com/example.com в лог не попали; после теста live-конфиг возвращён (hash 9A6E3647…, service Running).
+- Проверки 25.12: 605 passed + 47 security; compileall, args_golden, check_arg_file(+quoting), js_bundle_check, status_contract, api_smoke — OK.

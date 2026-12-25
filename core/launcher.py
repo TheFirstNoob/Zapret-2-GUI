@@ -504,6 +504,7 @@ def build_args_from_preset(
     ipset_include_file: Optional[Path] = None,
     youtube_ws_segment: bool = False,
     youtube_ws_fixer: bool = False,
+    youtube_stall_watch: bool = False,
 ) -> list[str]:
     """Читает .txt пресет и возвращает токены командной строки.
 
@@ -567,7 +568,7 @@ def build_args_from_preset(
         fake_blob=fake_blob, autohostlist=autohostlist,
         ipset_catchall=ipset_catchall, discord_alt=discord_alt,
         auto_path=auto_path, ipset_inc_path=ipset_inc_path,
-        ipset_excl_path=ipset_excl_path)
+        ipset_excl_path=ipset_excl_path, youtube_stall_watch=youtube_stall_watch)
     for step in args_transforms.PIPELINE:
         tokens = step(tokens, ctx)
     return tokens
