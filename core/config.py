@@ -34,6 +34,7 @@ class AppConfig:
     dns_reserve_secondary: str = "1.0.0.1"
     youtube_ws_segment: bool = False
     youtube_ws_fixer: bool = True       # 0.14 default: stock wssize_fixer 1.0.9; False = legacy compensate
+    youtube_stall_watch: bool = False   # 0.14 opt-in YouTube-only diagnostic observer (off by default)
 
 
 DEFAULT_PROFILE = "default"
@@ -47,7 +48,7 @@ VOICE_MODES = ("off", "fake", "udplen")
 _BOOL_FIELDS = frozenset({
     "discord_voice", "winws2_debug", "autohostlist", "ipset_catchall",
     "discord_alt", "tour_done", "notice_done", "youtube_ws_segment",
-    "youtube_ws_fixer",
+    "youtube_ws_fixer", "youtube_stall_watch",
 })
 # Строковые поля: не-строка (int/list/None из ручной правки или импорта
 # настроек) откатывается на дефолт поля, а не роняет build_args

@@ -44,7 +44,8 @@ const MainPage = {
     $('updateBannerClose').addEventListener('click', () => { $('updateBanner').hidden = true; });
     $('updateNowBtn').addEventListener('click', () => App._onUpdateBtn());
     ['toggleGameFilter', 'toggleAutoHostlist', 'toggleIpFilter',
-      'toggleDiscordVoice', 'toggleDiscordAlt', 'toggleWinws2Debug', 'fakeBlobSelect'].forEach(id => {
+      'toggleDiscordVoice', 'toggleDiscordAlt', 'toggleWinws2Debug', 'fakeBlobSelect',
+      'toggleYoutubeStallWatch'].forEach(id => {
       $(id).addEventListener('change', () => this.saveToggles());
     });
     $('btnBlobProbe').addEventListener('click', () => {
@@ -84,6 +85,7 @@ const MainPage = {
       $('toggleDiscordAlt').checked = !!c.discord_alt;
       if ($('toggleYoutubeWs')) $('toggleYoutubeWs').checked = !!c.youtube_ws_segment;
       if ($('toggleYoutubeWsFixer')) $('toggleYoutubeWsFixer').checked = !!c.youtube_ws_fixer;
+      if ($('toggleYoutubeStallWatch')) $('toggleYoutubeStallWatch').checked = !!c.youtube_stall_watch;
       this._updateVoiceHint();
       this._pendingFakeBlob = c.fake_blob || '';
       const fbSel = $('fakeBlobSelect');
@@ -427,6 +429,7 @@ const MainPage = {
       ipset_catchall: t.ipset_catchall, discord_alt: t.discord_alt,
       youtube_ws_segment: t.youtube_ws_segment,
       youtube_ws_fixer: t.youtube_ws_fixer,
+      youtube_stall_watch: t.youtube_stall_watch,
     };
     this._svcAction(
       async () => {
@@ -523,6 +526,7 @@ const MainPage = {
       discord_alt: $('toggleDiscordAlt').checked,
       youtube_ws_segment: $('toggleYoutubeWs') ? $('toggleYoutubeWs').checked : false,
       youtube_ws_fixer: $('toggleYoutubeWsFixer') ? $('toggleYoutubeWsFixer').checked : false,
+      youtube_stall_watch: $('toggleYoutubeStallWatch') ? $('toggleYoutubeStallWatch').checked : false,
       fake_blob: $('fakeBlobSelect') ? $('fakeBlobSelect').value : '',
     };
   },
@@ -573,6 +577,7 @@ const MainPage = {
     ipset_catchall: 'Общий IP-обход',
     youtube_ws_segment: 'YouTube TCP-сегмент',
     youtube_ws_fixer: 'YouTube WS stock fixer',
+    youtube_stall_watch: 'YouTube диагностика обрывов',
     winws2_debug: 'DEBUG-лог',
     fake_blob: 'Блоб фейка',
   },
@@ -597,7 +602,7 @@ const MainPage = {
         continue;
       }
       if (['discord_alt', 'autohostlist', 'ipset_catchall', 'winws2_debug',
-           'youtube_ws_segment', 'youtube_ws_fixer'].includes(k)) {
+           'youtube_ws_segment', 'youtube_ws_fixer', 'youtube_stall_watch'].includes(k)) {
         if (!!ref[k] !== !!cur[k]) {
           out.push(`${this._TOGGLE_NAMES[k]}: ${cur[k] ? 'включить' : 'выключить'}`);
         }
@@ -647,6 +652,7 @@ const MainPage = {
     $('toggleDiscordAlt').checked = !!ref.discord_alt;
     if ($('toggleYoutubeWs')) $('toggleYoutubeWs').checked = !!ref.youtube_ws_segment;
     if ($('toggleYoutubeWsFixer')) $('toggleYoutubeWsFixer').checked = !!ref.youtube_ws_fixer;
+    if ($('toggleYoutubeStallWatch')) $('toggleYoutubeStallWatch').checked = !!ref.youtube_stall_watch;
     const sel = $('fakeBlobSelect');
     if (sel) sel.value = ref.fake_blob || '';
     const st = $('strategySelect');

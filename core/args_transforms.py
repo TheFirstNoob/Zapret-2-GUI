@@ -15,6 +15,7 @@ from typing import Optional
 from core import games as games_store
 from core.applog import log as _applog
 from core.preset_parse import HIGH_PORTS
+from core.youtube_watch_ranges import build_win_divert_raw_part
 
 VOICE_PORTS = "19294-19344,50000-50100"
 
@@ -37,6 +38,7 @@ class ArgsCtx:
     auto_path: str          # "" если autohostlist выключен
     ipset_inc_path: str     # "" если файл пуст/отсутствует
     ipset_excl_path: str
+    youtube_stall_watch: bool = False
 
     @property
     def lists_base(self) -> str:
@@ -426,6 +428,109 @@ def transform_discord_alt(tokens: list[str], ctx: ArgsCtx) -> list[str]:
             for x in ([] if i == 0 else ["--new"]) + s]
 
 
+def _yt_stall_profile(seg: list[str]) -> bool:
+    """True for stock Google profiles (list-google) or the WS googlevideo segment."""
+    for tok in seg:
+        if tok.startswith("--hostlist="):
+            if tok.split("=", 1)[1].replace("\\", "/").lower().endswith("list-google.txt"):
+                return True
+        if tok.startswith("--hostlist-domains="):
+            if "googlevideo.com" in tok.lower():
+                return True
+    return False
+
+
+def _yt_last_hostlist_idx(seg: list[str]) -> int:
+    """Index of the last hostlist token. Observer goes after all hostlists."""
+    end = -1
+    i = 0
+    while i < len(seg):
+        tok = seg[i]
+        if tok.startswith("--hostlist"):
+            end = i
+            if "=" not in tok and i + 1 < len(seg):
+                end = i + 1
+                i += 1
+        i += 1
+    return end
+
+
+def _yt_state_at(seg: list[str], end: int, flag: str, default: str) -> str:
+    val = default
+    i = 0
+    while i < end:
+        tok = seg[i]
+        if tok == flag and i + 1 < end:
+            val = seg[i + 1]
+            i += 2
+            continue
+        if tok.startswith(flag + "="):
+            val = tok.split("=", 1)[1]
+        i += 1
+    return val
+
+
+def transform_youtube_stall_watch(tokens: list[str], ctx: ArgsCtx) -> list[str]:
+    """Add the opt-in YouTube stall observer and scoped inbound 443 capture.
+
+    Only profiles matching list-google.txt (or hostlist-domains=googlevideo.com)
+    get the Lua instance. The Lua script itself additionally limits records to
+    YouTube domains. Inbound 443 capture is added through a WinDivert raw-part
+    restricted to Google IPv4 ranges (and a few observed GGC prefixes), so
+    unrelated sites/games are not captured.
+    """
+    if not ctx.youtube_stall_watch:
+        return tokens
+    segs = _split_segments(tokens)
+    if not any(_yt_stall_profile(seg) for seg in segs):
+        return tokens
+
+    joined = " ".join(tokens)
+    tag = "ws_off"
+    if "wssize_fixer" in joined:
+        tag = "ws_fixer"
+    elif "wssize_compensate" in joined:
+        tag = "ws_legacy"
+
+    out_segs: list[list[str]] = []
+    for seg in segs:
+        if not _yt_stall_profile(seg):
+            out_segs.append(seg)
+            continue
+        end = _yt_last_hostlist_idx(seg)
+        if end < 0:
+            end = 0
+        after = end + 1
+        in_range = _yt_state_at(seg, after, "--in-range", "x")
+        out_range = _yt_state_at(seg, after, "--out-range", "a")
+        payload = _yt_state_at(seg, after, "--payload", "all")
+        ins = [
+            "--in-range=a",
+            "--out-range=a",
+            "--payload=all",
+            f"--lua-desync=stall_watch:tag={tag}",
+            f"--in-range={in_range}",
+            f"--out-range={out_range}",
+            f"--payload={payload}",
+        ]
+        out_segs.append(seg[:after] + ins + seg[after:])
+
+    filter_path = ctx.root_dir / "runtime" / "youtube_stall_watch.wf"
+    filter_path.parent.mkdir(parents=True, exist_ok=True)
+    filter_path.write_text(build_win_divert_raw_part() + "\n", encoding="utf-8")
+    watch_dir = ctx.root_dir / "logs" / "youtube_stall_watch"
+    watch_dir.mkdir(parents=True, exist_ok=True)
+
+    globals_extra = [
+        f"--lua-init=@{ctx.lua_dir / 'stall_watch.lua'}",
+        f"--wf-raw-part=@{filter_path}",
+        f"--writable={watch_dir}",
+    ]
+    flat = [x for i, s in enumerate(out_segs)
+            for x in ([] if i == 0 else ["--new"]) + s]
+    return globals_extra + flat
+
+
 def transform_debug(tokens: list[str], ctx: ArgsCtx) -> list[str]:
     """Дописать --debug=@debug_winws2.log (файл создаём заранее)."""
     if not ctx.debug:
@@ -453,5 +558,6 @@ PIPELINE = (
     transform_game_udp_pool,
     transform_ipset_include_dup,
     transform_discord_alt,
+    transform_youtube_stall_watch,
     transform_debug,
 )

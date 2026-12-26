@@ -214,6 +214,7 @@ def _restore_protection_after_naked_status(
                 discord_alt=cfg.discord_alt,
                 youtube_ws_segment=bool(getattr(cfg, "youtube_ws_segment", False)),
                 youtube_ws_fixer=bool(getattr(cfg, "youtube_ws_fixer", False)),
+                youtube_stall_watch=bool(getattr(cfg, "youtube_stall_watch", False)),
             )
             return (ok, f"Zapret 2 восстановлен (пресет {profile})" if ok
                     else f"Не удалось восстановить Zapret 2: {msg}")

@@ -356,6 +356,15 @@
 
                 <div class="param-row">
                   <div class="param-main">
+                    <div class="param-title">YouTube: диагностика обрывов<button type="button" class="param-help" aria-label="Пояснение: диагностика обрывов YouTube" data-popover-title="YouTube: диагностика обрывов (эксперимент)" data-popover="Экспериментальная диагностика, не лечение и не ускорение обхода. Пишет локальный лог фаз и пауз YouTube-трафика (googlevideo): host, IP, ClientHello/ServerHello, байты, data gap, RST/FIN — чтобы собрать статистику редких обрывов и проверить, какие CDN-узлы виноваты. Включает WinDivert-захват входящего 443 только по IPv4-диапазонам Google и Lua-наблюдатель только для YouTube-доменов; другие сайты и игры не наблюдаются. Лог не отправляется автоматически: logs\\youtube_stall_watch\\stall_watch.log. Это экспериментально: проверено на одной сети и одном инциденте; доказанного фикса не даёт. После включения перезапустите обход.">?</button><span class="param-tag">эксперимент</span></div>
+                    <div class="param-desc">Пишет локальный лог обрывов YouTube (CDN, фазы, паузы); не лечит и не ускоряет обход.</div>
+                    <div class="param-hint">Честно: это сбор данных, а не решение. Проверено мало; нужен ваш лог. <code>logs\youtube_stall_watch\stall_watch.log</code>. При включении добавляет захват входящего 443 только для IPv4-диапазонов Google; другие сайты/игры не наблюдаются. Перезапустите обход.</div>
+                  </div>
+                  <div class="param-ctl"><label class="switch"><input type="checkbox" id="toggleYoutubeStallWatch"><span class="switch-track"><span class="switch-knob"></span></span></label></div>
+                </div>
+
+                <div class="param-row">
+                  <div class="param-main">
                     <div class="param-title">Авто-список<button type="button" class="param-help" aria-label="Пояснение: авто-список" data-popover-title="Авто-список" data-popover="Zapret сам добавит домен в обход, когда заметит блокировку. Дело добровольное: помогает самому добирать новые блокировки. Особенно полезен для стратегии auto.">?</button><span class="param-tag">Auto Hostlist</span></div>
                     <div class="param-desc">Автоматически добавлять заблокированные домены в обход.</div>
                   </div>

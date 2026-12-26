@@ -174,6 +174,8 @@ def _start_zapret_impl(ctx: AppContext, data: dict) -> dict:
                 "youtube_ws_segment", getattr(cfg, "youtube_ws_segment", False)) is True,
             youtube_ws_fixer=data.get(
                 "youtube_ws_fixer", getattr(cfg, "youtube_ws_fixer", False)) is True,
+            youtube_stall_watch=data.get(
+                "youtube_stall_watch", getattr(cfg, "youtube_stall_watch", False)) is True,
         )
         return {"status": "ok" if ok else "error", "message": msg}
     except Exception as e:  # noqa: BLE001

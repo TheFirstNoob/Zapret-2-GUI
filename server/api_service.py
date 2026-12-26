@@ -71,6 +71,7 @@ def prepare_service_args(data: dict) -> tuple[Optional[list[str]], str]:
         return None, f"Пресет '{profile}.txt' не найден"
     ws_segment = data.get("youtube_ws_segment", getattr(cfg, "youtube_ws_segment", False)) is True
     ws_fixer = data.get("youtube_ws_fixer", getattr(cfg, "youtube_ws_fixer", False)) is True
+    stall_watch = data.get("youtube_stall_watch", getattr(cfg, "youtube_stall_watch", False)) is True
     if ws_segment and ws_fixer:
         req = ws_fixer_requirement(root)
         if req:
@@ -86,7 +87,8 @@ def prepare_service_args(data: dict) -> tuple[Optional[list[str]], str]:
                                   youtube_ws_segment=data.get(
                                       "youtube_ws_segment", getattr(cfg, "youtube_ws_segment", False)) is True,
                                   youtube_ws_fixer=data.get(
-                                      "youtube_ws_fixer", getattr(cfg, "youtube_ws_fixer", False)) is True)
+                                      "youtube_ws_fixer", getattr(cfg, "youtube_ws_fixer", False)) is True,
+                                  youtube_stall_watch=stall_watch)
     # Антивирус часто удаляет WinDivert64.sys, а на машине может остаться
     # битая служба драйвера от другого обхода. Проверяем файлы и готовим
     # окружение ДО preflight, иначе установка падает с «windivert: error

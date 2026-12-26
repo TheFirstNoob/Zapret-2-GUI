@@ -158,6 +158,7 @@ def _build_service_args(root_dir: Path, cfg, profile: str) -> list[str]:
         fake_blob=cfg.fake_blob, discord_alt=cfg.discord_alt,
         youtube_ws_segment=bool(getattr(cfg, "youtube_ws_segment", False)),
         youtube_ws_fixer=bool(getattr(cfg, "youtube_ws_fixer", False)),
+        youtube_stall_watch=bool(getattr(cfg, "youtube_stall_watch", False)),
     )
 
 
@@ -175,6 +176,7 @@ def _start_controller(profile: str, cfg) -> tuple[bool, str]:
         discord_alt=cfg.discord_alt,
         youtube_ws_segment=bool(getattr(cfg, "youtube_ws_segment", False)),
         youtube_ws_fixer=bool(getattr(cfg, "youtube_ws_fixer", False)),
+        youtube_stall_watch=bool(getattr(cfg, "youtube_stall_watch", False)),
     )
 
 
