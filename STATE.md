@@ -5,7 +5,7 @@
 ## Состояния
 
 ### Опубликовано (GitHub Releases)
-- **Pre-Release 0.14** — тег `Pre-Release-0.14` (2027-01-01), движок **winws2 1.0.9** (667 136 B, SHA-256 `9f03a077…ed2d`, lua_compat 6). 8 pretty-ассетов; подпись `50DCECF29451`; `release.json`/`.sig` = 0.14. Главное: движок 1.0.9 + stock Lua, YouTube WS на `wssize_fixer` по умолчанию, opt-in `youtube_stall_watch`, engine/Lua guard, надёжный in-app update, свежий ipset.
+- **Pre-Release 0.14** — тег `Pre-Release-0.14` → коммит `d065ae7` (2027-01-01; [Release](https://github.com/TheFirstNoob/Zapret-2-GUI/releases/tag/Pre-Release-0.14)), движок **winws2 1.0.9** (667 136 B, SHA-256 `9f03a077…ed2d`, lua_compat 6). 8 pretty-ассетов; подпись `50DCECF29451`; `release.json`/`.sig` = 0.14 (подпись и digest'ы ассетов проверены, jsDelivr отдаёт 0.14). Главное: движок 1.0.9 + stock Lua, YouTube WS на `wssize_fixer` по умолчанию, opt-in `youtube_stall_watch`, engine/Lua guard, надёжный in-app update, свежий ipset.
   - Full: `Zapret2GUI-Full-PyInstaller.zip` = 22 220 463 B, `d97f101f…d00316`; portable: `Zapret2GUI-portable-Recommended.zip` = 18 737 142 B, `9efdef82…4e04b8a`; lite: `Zapret2GUI-lite-CMD.zip` = 1 843 564 B, `6e75eef2…3404026`.
   - Релиз immutable: 0.14-архивы/`release.json`/`.sig`/тег не менять. Release notes — `AI_DOCS/RELEASE_NOTES_0.14.md`, отчёт — `AI_DOCS/RELEASE_READINESS_0.14.md`.
 - **Pre-Release 0.13** — тег `435b491` (2026-11-30), winws2 1.0.8 (657 920 B, `9118b6b6…bed6`); 0.13-архивы/манифест/тег не трогать.
@@ -20,7 +20,7 @@
 ## Проверки (2027-01-01, релизный HEAD)
 - `python -m pytest -q tests` → **615 passed**; `python -m pytest -q tools/security` → **47 passed**; 0 skipped/xfailed; `compileall` OK.
 - `args_golden compare`, `check_arg_file` 11/11 + `--quoting` 5/5, `js_bundle_check`, `status_contract`, `api_smoke`, `git diff --check` — OK.
-- CI на `eadebc8` (до релизного коммита) — success; CI релизного коммита — проверить после пуша.
+- CI на `eadebc8` (до релизного коммита) — success; CI релизного коммита `d065ae7` — **success**. После публикации проверены: 8 pretty-ассетов, SHA-256/digest'ы совпадают с `release.json`, подпись манифеста валидна, тег указывает на `d065ae7`, jsDelivr отдаёт `release.json` 0.14.
 - Движок 1.0.9 = official x86_64; 3 DLL и 6 stock Lua byte-identical 1.0.9; `EXPECTED_ENGINE=1.0.9`, `EXPECTED_LUA_COMPAT=6`.
 - Аудит 0.14 (независимый + свой): блокеров нет. Исправлено до релиза: lite WS-батники → stock `wssize_fixer`; автосохранение `toggleYoutubeWs`/`toggleYoutubeWsFixer`; `REQUIRED_LUA` + `stall_watch.lua`; статическая проверка имён `--lua-desync` fail-open при динамической регистрации; уточнён охват захвата (74 goog.json + 4 локальных GGC-префикса) в UI/доках; `tests/test_updater_runtime.py` — фикстуры 0.14→0.15.
 - `stall_watch` пишет host/IP по замыслу (opt-in, UI предупреждает, лог локальный и не отправляется); при публикации лога — осознанно.

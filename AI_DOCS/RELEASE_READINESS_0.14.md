@@ -2,7 +2,7 @@
 
 > **HISTORICAL — опубликованный 0.14 (winws2 1.0.9).** Не руководство для следующих релизов; актуальное состояние — `../STATE.md`.
 >
-> Статус: **опубликован 2027-01-01**. Тег `Pre-Release-0.14`; 8 pretty-ассетов; подпись `50DCECF29451`:
+> Статус: **опубликован 2027-01-01** (23:30 MSK). Тег `Pre-Release-0.14` → коммит `d065ae7`; 8 pretty-ассетов; подпись `50DCECF29451`:
 > https://github.com/TheFirstNoob/Zapret-2-GUI/releases/tag/Pre-Release-0.14
 >
 > Это практический отчёт о подготовке, сборке и проверках 0.14 (не чек-лист «на будущее»).
@@ -34,7 +34,7 @@
 - `python -m compileall -q core server tools main.py build.py build_portable.py build_lite.py` — OK.
 - `python -m pytest -q tests` → **615 passed**; `python -m pytest -q tools/security` → **47 passed**.
 - `api_smoke` — OK; `args_golden compare` — OK; `check_arg_file` 11/11 + `--quoting` 5/5 — OK; `js_bundle_check` — OK; `status_contract` — OK; `git diff --check` — OK.
-- CI на `eadebc8` (до релизного коммита) — success; CI релизного коммита проверяется после пуша.
+- CI на `eadebc8` (до релизного коммита) — success; CI релизного коммита `d065ae7` — **success**.
 
 ## 4. Контрольный аудит 0.14
 
@@ -63,7 +63,7 @@
 1. Коммит 0.14 в `main` (код, доки, `Windows build/*`, `release.json`, `.sig`), затем `git push origin main`.
 2. `python tools/release_publish.py --version 0.14 --tag Pre-Release-0.14 --notes AI_DOCS/RELEASE_NOTES_0.14.md --dry-run` → 8 ассетов, RC=0.
 3. Публикация (при желании сначала `--keep-draft`, проверить draft, затем publish). Релиз immutable.
-4. После публикации: 8 pretty-ассетов; тег указывает на релизный коммит; `release.json`/`.sig` валидны; SHA256 в описании релиза; проверить jsDelivr для portable/lite; обновить STATE и CI.
+4. После публикации (проверено 01.01.2027): 8 pretty-ассетов; тег указывает на `d065ae7`; SHA-256/digest'ы всех ассетов совпали с `release.json`; подпись манифеста валидна (скачан и проверен); SHA256 в описании релиза; jsDelivr отдаёт `release.json` 0.14; CI `d065ae7` — success; STATE обновлён.
 5. Live-копию на рабочем столе синхронизировать отдельно — точечно, с бэкапом, по решению владельца. На момент релиза она 0.13, `service_run.conf` исходный (4328 B, SHA `9A6E3647…`), `zapret2` Running; live не трогали.
 
 ## 7. Грабли

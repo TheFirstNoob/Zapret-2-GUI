@@ -42,7 +42,7 @@
 
 ## Состояние (кратко; истина — STATE.md)
 
-- Опубликовано: Pre-Release 0.14, тег `Pre-Release-0.14` (2027-01-01), winws2 1.0.9 (667 136 B, `9f03a077…ed2d`, lua_compat 6), 8 pretty-ассетов, подпись `50DCECF29451`.
+- Опубликовано: Pre-Release 0.14, тег `Pre-Release-0.14` → `d065ae7` (2027-01-01), winws2 1.0.9 (667 136 B, `9f03a077…ed2d`, lua_compat 6), 8 pretty-ассетов, подпись `50DCECF29451`.
 - Предыдущий релиз: Pre-Release 0.13, тег `435b491` (2026-11-30), winws2 1.0.8 (657 920 B, `9118b6b6…bed6`).
 - `VERSION`, `core/config.py`, `version_info.txt`, `release.json` = 0.14; `main` содержит 0.14-релиз. `exp/lua-youtube` — отдельная lab-ветка.
 - Тесты на релизном HEAD: 615 passed + 47 security; гейты зелёные.
