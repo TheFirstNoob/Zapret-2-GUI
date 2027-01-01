@@ -222,6 +222,15 @@ _LUA_FUNC_RE = re.compile(
     r"(?:\bfunction\s+([A-Za-z_]\w*)\s*\(|"
     r"\b([A-Za-z_]\w*)\s*=\s*function\b)")
 
+# Признаки динамической регистрации desync-функций в пользовательском Lua.
+_DYNAMIC_LUA_RE = re.compile(
+    r"(?:_G\s*[\[.]|\brawset\s*\(|\bsetfenv\s*\(|\bloadstring\s*\(|\bload\s*\()")
+# Штатные vendor-файлы используют _G для своих механизмов, но объявляют
+# desync-функции статически; для пользовательских файлов такие конструкции
+# означают, что статический список имён неполон.
+_STOCK_LUA_NAMES = frozenset({"zapret-lib.lua", "zapret-antidpi.lua",
+                              "zapret-auto.lua"})
+
 
 def _lua_init_paths(args: list[str], cwd: Optional[Path]) -> list[Path]:
     """Пути из --lua-init (обе формы: =@path и отдельный @path)."""
@@ -256,6 +265,8 @@ def _defined_lua_functions(args: list[str], cwd: Optional[Path]) -> Optional[set
             text = p.read_text(encoding="utf-8", errors="replace")
         except OSError:
             return None
+        if p.name not in _STOCK_LUA_NAMES and _DYNAMIC_LUA_RE.search(text):
+            return None
         for m in _LUA_FUNC_RE.finditer(text):
             names.add(m.group(1) or m.group(2))
     return names
@@ -265,9 +276,10 @@ def _validate_desync_names(args: list[str], cwd: Optional[Path]) -> tuple[bool, 
     """Статическая проверка имён --lua-desync по объявлениям в lua-init.
 
     Ловит опечатку в собственном Lua до запуска движка. Если lua-init пути
-    не читаются или имя объявлено динамически (не через function/assignment),
-    проверка не блокирует запуск — это fail-open только для неизвестного
-    формата, а не для отсутствующего объявления в читаемом файле.
+    не читаются или в пользовательском Lua есть динамическая регистрация
+    функций (_G[...], load, rawset, ...), статический список имён неполон и
+    проверка не блокирует запуск. Для обычных статических объявлений в
+    читаемых файлах неизвестное имя по-прежнему отвергается.
     """
     requested = []
     for t in args:

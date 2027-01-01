@@ -13,7 +13,8 @@ from pathlib import Path
 EXPECTED_ENGINE = "1.0.9"
 EXPECTED_LUA_COMPAT = "6"
 REQUIRED_LUA = ("zapret-lib.lua", "zapret-antidpi.lua", "zapret-auto.lua",
-                "zapret-custom.lua", "wssize-compensate.lua")
+                "zapret-custom.lua", "wssize-compensate.lua",
+                "stall_watch.lua")
 
 _VERSION_RE = re.compile(r"github version v(\d+(?:\.\d+)+)", re.IGNORECASE)
 _COMPAT_RE = re.compile(r"lua_compat_ver\s+(\d+)", re.IGNORECASE)

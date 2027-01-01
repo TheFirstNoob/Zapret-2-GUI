@@ -1,15 +1,14 @@
 # AGENTS.md — Zapret 2 GUI: правила работы
 
-> Обновлено 2026-12-22. **Текущее состояние — только в [`../STATE.md`](../STATE.md).** Этот файл — правила; при противоречии верить STATE.md, коду и git.
-> Сейчас: опубликован **Pre-Release 0.13** (winws2 1.0.8); 0.14 Pre-Release (winws2 1.0.9) **не опубликована**. `main` == `exp/zapret2-1.0.9` == `9f45b14` (22.12); в `VERSION`, `core/config.py`, `version_info.txt`, `release.json` пока 0.13 — намеренно.
+> Обновлено 2027-01-01. **Текущее состояние — только в [`../STATE.md`](../STATE.md).** Этот файл — правила; при противоречии верить STATE.md, коду и git.
+> Сейчас: опубликован **Pre-Release 0.14** (winws2 1.0.9, 2027-01-01); предыдущий — 0.13 (winws2 1.0.8). `main` содержит 0.14; в `VERSION`, `core/config.py`, `version_info.txt`, `release.json` — 0.14.
 
 ## 0. Границы состояния
 
-- **Опубликованное:** GitHub Release `Pre-Release-0.13` → тег `435b491`, winws2 1.0.8 (657 920 B, `9118b6b6…bed6`), 8 pretty-ассетов. Релиз immutable; не менять 0.13-архивы, `release.json`, `release.json.sig`, тег.
-- **0.14 (не опубликована):** `main` == `exp/zapret2-1.0.9` == `9f45b14` (22.12 fast-forward); winws2 1.0.9 (667 136 B, `9f03a077…ed2d`, lua_compat 6).
-- **`main` уже содержит 0.14-код**, но `main/VERSION` и `main/release.json` пока **0.13** — намеренно. Не менять `VERSION` / `release.json` / тег на 0.14 без готового релиза и решения владельца: клиенты могут получить раннее уведомление.
-- Ветки `main` и `exp` синхронны; дальнейшие правки — в exp, затем fast-forward в main по решению владельца.
-- Проверки на HEAD (22.12): **589 passed** + **47 security**; compileall/args_golden/check_arg_file/js_bundle/status_contract/api_smoke — OK; CI на HEAD зелёный.
+- **Опубликованное:** GitHub Release `Pre-Release-0.14` → тег `Pre-Release-0.14` (2027-01-01), winws2 1.0.9 (667 136 B, `9f03a077…ed2d`, lua_compat 6), 8 pretty-ассетов, подпись `50DCECF29451`. Релиз immutable; не менять 0.14-архивы, `release.json`, `release.json.sig`, тег.
+- **Предыдущее:** `Pre-Release-0.13` → тег `435b491` (2026-11-30), winws2 1.0.8 (657 920 B, `9118b6b6…bed6`); immutable, не трогать.
+- `main` содержит 0.14 и пост-релизные доки; публичные `VERSION`/`release.json` = 0.14. `exp/lua-youtube` — отдельная lab-ветка; `lua-lab/` в main не переносить.
+- Проверки на релизном HEAD (2027-01-01): **615 passed** + **47 security**; compileall/args_golden/check_arg_file(+quoting)/js_bundle/status_contract/api_smoke — OK; CI на `eadebc8` (до релизного коммита) зелёный.
 
 ## 1. Железные правила
 
@@ -34,7 +33,7 @@
 - `hosts` — только атомарно; не заменять системный hosts целиком. `lists/ipset-exclude.txt` — системный, user — `ipset-exclude-user.txt`.
 - **`games.json` — пользовательский файл. Обновление его не перезаписывает.** Новые встроенные игры из `core/games.py` добавляются в память при `load_games` (выключенными) и сохраняются при следующей записи; не заменять файл дефолтами. user-списки/конфиг/`custom.txt` также не перезаписывать.
 - Секреты/ключи не коммитить. Чувствительные сетевые данные — только локально (gitignored), в репо — обезличенные выжимки. `logs/yt_quic_profile` — браузерный профиль с cookies, не «обычный лог», не коммитить/не архивировать.
-- `version_info.txt`, `VERSION`, `core/config.py:VERSION` держать синхронными. При релизе 0.14: `release.json.artifacts[].file` = pretty-имя GitHub, `canonical_file` = имя из `Windows build`; sidecar `.sha256` — без повторного `.zip` (новая схема); 0.13-манифест не менять.
+- `version_info.txt`, `VERSION`, `core/config.py:VERSION` держать синхронными. С 0.14: `release.json.artifacts[].file` = pretty-имя GitHub, `canonical_file` = имя из `Windows build`; sidecar `.sha256` — без повторного `.zip` (новая схема); 0.13-манифест не менять.
 
 ### Тесты и live
 - **Не запускать `pytest` без пути / по всему дереву:** в `_analysis` есть live-скрипты с побочными эффектами. Использовать `python -m pytest tests` и `python -m pytest tools/security` (в корне есть pytest.ini, но scoped-команды — правило).
@@ -60,7 +59,7 @@ frontend/index.html + frontend/js/app/*.js → bundle (js_bundle_check)
 ```
 
 - Пресеты — текстовые шаблоны: `@lua @blobs @lists`, `%GameFilter%`, тогглы — подставляет launcher. Запуск — через `@conf`.
-- `youtube_ws_segment` / `youtube_ws_fixer` должны проходить через config → API → launcher → controller/service → tester; при правках проверять ВСЕ tester-перезапуски (A/B, CDN-верификация, probe_blobs, full_analysis, recheck).
+- `youtube_ws_segment` / `youtube_ws_fixer` должны проходить через config → API → launcher → controller/service → tester; при правках проверять ВСЕ tester-перезапуски (A/B, CDN-верификация, probe_blobs, full_analysis, recheck). То же для `youtube_stall_watch` (config → API → launcher → controller/service → update/restore → CDN-restart/tester).
 - `core/engine_compat.py` — версия/SHA/Lua guard (не блокирует старт, кроме ws_fixer gate). Сверять с `winws2 --version`; 1.0.9 ожидает `lua_compat_ver 6`.
 - Сборка: `build.py` (EXE), `build_portable.py`, `build_lite.py`; подпись — `tools/security/sign_release.py`; публикация — `tools/release_publish.py` (pretty-only GitHub; canonical в git/jsDelivr).
 - `Windows build/` в git — канонические имена; GitHub Release — pretty-имена; jsDelivr — canonical из тега. Не путать (см. `STATE.md`).
@@ -68,7 +67,7 @@ frontend/index.html + frontend/js/app/*.js → bundle (js_bundle_check)
 ## 3. Документация
 
 - `../STATE.md` — статус, решения, открытые задачи; единственный вход.
-- `README.md`, `CHANGELOG.md` — пользовательские; статус 0.14 — «в разработке», 0.13 — опубликован.
+- `README.md`, `CHANGELOG.md` — пользовательские; актуальный релиз — 0.14, предыдущий — 0.13.
 - `AI_DOCS/README.md` — индекс; актуальные: `AGENTS.md`, `PROJECT_MAP.md`, `STRATEGY_GUIDE.md`, `ENGINEERING_NOTES.md`, `IPSETS_V3NILLA.md`, `PLAN_WEBVIEW2_FALLBACK.md`, `ARG_FILE_RESEARCH_2026-10-14.md`, `YOUTUBE_VIDEO_STALL_2026-11.md` (исторический research).
-- HISTORICAL: `RELEASE_CHECKLIST.md` (0.11), `rules.md` (0.11), `TEAM_PLAYBOOK.md`, `RELEASE_READINESS_0.11.md`, `RELEASE_READINESS_0.13.md`, `RELEASE_NOTES_0.13.md`, `RECHECK_2026-11-15.md`, `TECH_AUDIT_2026-11-14.md`, `UPSTREAM_SYNC_2026-11-14.md`. Их не использовать как текущие инструкции.
+- HISTORICAL: `RELEASE_READINESS_0.14.md`/`RELEASE_NOTES_0.14.md` (0.14), `RELEASE_READINESS_0.13.md`/`RELEASE_NOTES_0.13.md` (0.13), `RELEASE_CHECKLIST.md` (0.11), `rules.md` (0.11), `TEAM_PLAYBOOK.md`, `RELEASE_READINESS_0.11.md`, `RECHECK_2026-11-15.md`, `TECH_AUDIT_2026-11-14.md`, `UPSTREAM_SYNC_2026-11-14.md`. Их не использовать как текущие инструкции.
 - Аудит 2026-12-16 — `_analysis/audit-2026-12-16/` (00-CONSOLIDATED, 00-INCIDENT, 01–08).

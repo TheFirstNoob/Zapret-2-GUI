@@ -369,6 +369,14 @@ README_TXT = """Zapret 2 lite - обход блокировок без GUI (Wind
 """
 
 
+def _youtube_ws_args(root: pathlib.Path,
+                     preset: pathlib.Path) -> list[str]:
+    """WS-варианты lite: те же дефолты, что в GUI, — stock wssize_fixer."""
+    return build_args_from_preset(root, root / "lua", root / "blobs",
+                                  preset, youtube_ws_segment=True,
+                                  youtube_ws_fixer=True)
+
+
 def main() -> None:
     if LITE.exists():
         shutil.rmtree(LITE)
@@ -429,8 +437,7 @@ def main() -> None:
         pf = LITE / "presets" / f"{stem}.txt"
         if not pf.is_file():
             continue
-        ws_args = build_args_from_preset(LITE, LITE / "lua", LITE / "blobs", pf,
-                                         youtube_ws_segment=True)
+        ws_args = _youtube_ws_args(LITE, pf)
         ws_conf = _conf_portable_args(ws_args, str(LITE), short_path(LITE))
         _write_start_bat(f"start-{stem}-youtube-ws.bat", ws_conf)
 
@@ -441,9 +448,7 @@ def main() -> None:
     portable = _portable_args(args, str(LITE), short_path(LITE))
 
     # служба с YouTube-сегментом (та же служба zapret2; ставится этим файлом)
-    ws_svc_args = build_args_from_preset(LITE, LITE / "lua", LITE / "blobs",
-                                         LITE / "presets" / "default.txt",
-                                         youtube_ws_segment=True)
+    ws_svc_args = _youtube_ws_args(LITE, LITE / "presets" / "default.txt")
     ws_svc_portable = _portable_args(ws_svc_args, str(LITE), short_path(LITE))
 
     (LITE / "stop.bat").write_text(STOP_BAT, encoding="ascii")

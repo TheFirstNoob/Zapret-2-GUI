@@ -115,3 +115,14 @@ def test_unknown_desync_function_marker_fails_closed(monkeypatch, tmp_path):
     ok, err = launcher.validate_lua(exe, ["--lua-init=@lua/x.lua"])
     assert not ok
     assert "desync function" in err.lower()
+
+
+def test_dynamic_registered_desync_name_is_not_rejected(tmp_path):
+    # Пользовательский Lua может регистрировать функции динамически:
+    # статический список имён неполон -> проверка fail-open.
+    lua = tmp_path / "custom.lua"
+    lua.write_text('_G["dyn_fn"] = function(ctx, desync)\nend\n',
+                   encoding="utf-8")
+    ok, err = launcher._validate_desync_names(
+        [f"--lua-init=@{lua}", "--lua-desync=dyn_fn"], tmp_path)
+    assert ok and err == ""

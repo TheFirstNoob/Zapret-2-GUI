@@ -13,7 +13,8 @@ def test_parse_engine_version():
 
 
 def _root(tmp_path, lua=("zapret-lib.lua", "zapret-antidpi.lua", "zapret-auto.lua",
-                         "zapret-custom.lua", "wssize-compensate.lua")):
+                         "zapret-custom.lua", "wssize-compensate.lua",
+                         "stall_watch.lua")):
     (tmp_path / "bin").mkdir()
     (tmp_path / "bin" / "winws2.exe").write_bytes(b"exe")
     (tmp_path / "lua").mkdir()
@@ -47,6 +48,14 @@ def test_engine_compat_warns_on_missing_lua(tmp_path, monkeypatch):
     info = ec.engine_compat_info(_root(tmp_path, lua=("zapret-lib.lua",)))
     assert info["compatible"] is False
     assert "zapret-antidpi.lua" in info["missing_lua"]
+
+
+def test_engine_compat_warns_on_missing_stall_watch(tmp_path, monkeypatch):
+    _version(monkeypatch, "github version v1.0.9 (abc) lua_compat_ver 6\n")
+    lua = tuple(n for n in ec.REQUIRED_LUA if n != "stall_watch.lua")
+    info = ec.engine_compat_info(_root(tmp_path, lua=lua))
+    assert info["compatible"] is False
+    assert "stall_watch.lua" in info["missing_lua"]
 
 def test_engine_compat_warns_on_unparseable_version(tmp_path, monkeypatch):
     _version(monkeypatch, "garbage\n")

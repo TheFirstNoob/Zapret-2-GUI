@@ -45,6 +45,7 @@ const MainPage = {
     $('updateNowBtn').addEventListener('click', () => App._onUpdateBtn());
     ['toggleGameFilter', 'toggleAutoHostlist', 'toggleIpFilter',
       'toggleDiscordVoice', 'toggleDiscordAlt', 'toggleWinws2Debug', 'fakeBlobSelect',
+      'toggleYoutubeWs', 'toggleYoutubeWsFixer',
       'toggleYoutubeStallWatch'].forEach(id => {
       $(id).addEventListener('change', () => this.saveToggles());
     });

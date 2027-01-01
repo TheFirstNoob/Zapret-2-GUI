@@ -641,14 +641,14 @@ def test_worker_wires_runtime_update(tmp_path: Path, monkeypatch) -> None:
     portable = tmp_path / "portable"
     app = make_app(portable, version="Pre-Release 0.11", required_rev="rev-old")
     make_runtime(portable, "rev-old")
-    zp = build_portable_zip(tmp_path, version="Pre-Release 0.14",
+    zp = build_portable_zip(tmp_path, version="Pre-Release 0.15",
                             runtime_rev="rev-new")
 
     sk, pk = uv.keygen()
-    tag = "Pre-Release-0.14"
+    tag = "Pre-Release-0.15"
     raw = json.dumps({
         "schema": up.MANIFEST_SCHEMA,
-        "version": "0.14",
+        "version": "0.15",
         "tag": tag,
         "artifacts": {"portable": {"file": "p.zip", "sha256": "b" * 64}},
     }).encode()
@@ -680,7 +680,7 @@ def test_worker_wires_runtime_update(tmp_path: Path, monkeypatch) -> None:
                         lambda *a, **k: order.append("apply") or real_apply(*a, **k))
 
     api_update.run_update_worker("portable", tag,
-                                 {"tag": tag, "latest": "0.14"})
+                                 {"tag": tag, "latest": "0.15"})
     state = dict(STATE.updater_state)
     assert state["error"] is None, state["error"]
     res = state["result"] or {}
@@ -717,13 +717,13 @@ def test_worker_plain_restart_when_runtime_up_to_date(tmp_path: Path,
     app = make_app(portable, version="Pre-Release 0.11",
                    required_rev="rev-same")
     make_runtime(portable, "rev-same")
-    zp = build_portable_zip(tmp_path, version="Pre-Release 0.14",
+    zp = build_portable_zip(tmp_path, version="Pre-Release 0.15",
                             runtime_rev="rev-same")
 
     sk, pk = uv.keygen()
-    tag = "Pre-Release-0.14"
+    tag = "Pre-Release-0.15"
     raw = json.dumps({
-        "schema": up.MANIFEST_SCHEMA, "version": "0.14", "tag": tag,
+        "schema": up.MANIFEST_SCHEMA, "version": "0.15", "tag": tag,
         "artifacts": {"portable": {"file": "p.zip", "sha256": "b" * 64}},
     }).encode()
     monkeypatch.setattr(uv, "PUBKEY", pk)
@@ -738,7 +738,7 @@ def test_worker_plain_restart_when_runtime_up_to_date(tmp_path: Path,
     monkeypatch.setattr(api_update, "get_root_dir", lambda: app)
     monkeypatch.setattr(STATE, "updater_state", dict(STATE.updater_state))
 
-    api_update.run_update_worker("portable", tag, {"tag": tag, "latest": "0.14"})
+    api_update.run_update_worker("portable", tag, {"tag": tag, "latest": "0.15"})
     state = dict(STATE.updater_state)
     assert state["error"] is None, state["error"]
     res = state["result"] or {}

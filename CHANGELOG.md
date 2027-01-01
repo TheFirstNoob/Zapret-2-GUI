@@ -5,30 +5,65 @@
 > 0.11.1: https://github.com/TheFirstNoob/Zapret-2-GUI/compare/Pre-Release-0.11...Pre-Release-0.11.1
 > 0.12: https://github.com/TheFirstNoob/Zapret-2-GUI/compare/Pre-Release-0.11.1...Pre-Release-0.12
 > 0.13: https://github.com/TheFirstNoob/Zapret-2-GUI/compare/Pre-Release-0.12...Pre-Release-0.13
+> 0.14: https://github.com/TheFirstNoob/Zapret-2-GUI/compare/Pre-Release-0.13...Pre-Release-0.14
+> Релиз 0.14: https://github.com/TheFirstNoob/Zapret-2-GUI/releases/tag/Pre-Release-0.14
 > Релиз 0.13: https://github.com/TheFirstNoob/Zapret-2-GUI/releases/tag/Pre-Release-0.13
 > Релиз: https://github.com/TheFirstNoob/Zapret-2-GUI/releases/tag/Pre-Release-0.12
 
-## Pre-Release 0.14 (в разработке; не опубликована) — winws2 1.0.9
+## Pre-Release 0.14 (2027-01-01) — winws2 1.0.9, wssize_fixer и диагностика обрывов YouTube
 
-> Статус ветки `exp/zapret2-1.0.9`: 0.14 готовится; опубликованный релиз — 0.13 (winws2 1.0.8). `VERSION` в файлах пока 0.13 намеренно — чтобы не анонсировать 0.14 до готовности. Включает также исправления `main` после 0.13.
+### Главное
 
-- **YouTube: диагностика обрывов (эксперимент, opt-in).** Новый переключатель `youtube_stall_watch` (по умолчанию выключен) пишет локальный лог `logs\youtube_stall_watch\stall_watch.log`: host, IP, фазы (CH/SH, QUIC Initial, first_data), байты, gap, RST/FIN. Наблюдатель только для YouTube-доменов; входящий 443 добавляется WinDivert `--wf-raw-part` по 78 Google-префиксам, без глобального `--wf-tcp-in/--wf-udp-in`. Это не фикс и не ускоряет обход: данных пока мало, проверено на одном инциденте; предназначено для сбора статистики у пользователей (CDN-кластеры и т.п.). Лог никуда не отправляется автоматически. После переключения перезапустите обход.
-- Обновлён движок winws2 до **1.0.9**: stock `wssize_fixer`, `--interpreter`, `-#` prefix, `applist`, обновлённый `standard_success_detector`; наши Lua-файлы синхронизированы с 1.0.9, `wssize-compensate.lua`/`zapret-custom.lua` сохранены.
-- Исправлена совместимость YouTube WS-сегмента с 1.0.9: собственный `--wf-raw-filter` больше не добавляется (1.0.9 объединяет его по AND).
-- YouTube WS UI: добавлена честная подсказка, что TCP-сегмент — дополнение к QUIC и не лечит проблемный QUIC-путь; ссылка на «Проверка системы → QUIC в вашем браузере». Универсального решения QUIC-пути пока нет.
-- YouTube WS: `youtube_ws_fixer` теперь **включён по умолчанию** — stock `wssize_fixer` 1.0.9 вместо legacy `wssize_compensate` (Flowseal main 25e5ea9, 18.12 перешёл на него и удалил custom Lua). Legacy остаётся явным opt-out; действует только при включённом сегменте. A/B-выигрыш не доказан.
-- Engine/Lua compatibility guard: версия winws2, lua_compat_ver, SHA256 и проверка обязательных Lua в /api/app-info, «О программе» и диагностике.
-- Auto preset: в общий HTTP-профиль добавлен `http_reply` в `--payload`, чтобы новый `standard_success_detector` 1.0.9 реально видел HTTP-ответ (подтверждено debug-логом: `http reply code 301` → `automate: success detected`).
-- Release-инфраструктура 0.14: `release.json.artifacts[].file` = pretty-имя GitHub, `canonical_file` = каноническое имя; release gate проверяет оба. Sidecar — `.sha256` без `.zip`; 0.13-манифест не меняется.
-- Тестовая безопасность: добавлен `pytest.ini` (`testpaths = tests tools/security`, `norecursedirs`), чтобы bare `pytest` не импортировал live-скрипты `_analysis`; live-скрипты отключены (`.disabled`).
-- Тестер: флаги YouTube WS (`youtube_ws_segment`/`youtube_ws_fixer`) теперь доходят до всех под-прогонов (CDN-верификация, blob probe, recheck, full analysis) — раньше часть из них теряла режим WS. Добавлены регрессионные тесты; 568 passed + 47 security.
-- Engine guard: пустой `lua_compat_ver` больше не даёт `compatible=true`; `winws2.exe` ищется и в `bin/`, и в корне (как в контроллере); `ws_fixer` в тестере блокируется на несовместимом движке; `REQUIRED_LUA` дополнен `zapret-custom.lua` и `wssize-compensate.lua`.
-- YouTube WS launcher: `--wf-tcp-empty`/`--ipcache-hostname` в раздельной форме (`--opt\n0`) теперь снимаются вместе со значением; в «О программе» показан `engine_sha256`; `api_smoke` проверяет `/api/app-info`; удалена мёртвая ветка WS-теста.
-- Данные/доки: `list-cdn-fix.txt` больше не считается bundled (не подключён к пресетам и не даёт ложное «уже в обходе»); `blobs/README.txt` переписан по фактическому инвентарю; `hosts.txt` нормализован в CRLF и дата 2026-12-08, README про Discord hosts исправлен; lite README перечисляет `games.json`, `lists\*user*.txt`, `lists\games\`, `list-games.txt`, `list-include-all.txt` при ручном обновлении; worktree EOL выровнен под `.gitattributes` (21→0).
-- Проверки/чистка 16.12: `check_arg_file` сравнивает весь вывод dry-run (не только summary), CI запускает `--quoting`; `args_golden` покрывает WS legacy/fixer (24 кейса); pytest изолирован от repo `logs/zapret2.log`; добавлен тест TLS-записей `tls_clienthello_*`; 21 неиспользуемый payload сохранён (ошибочное удаление отменено, файлы восстановлены из git; не удалять без отдельного решения); убран устаревший stash/ветка, `.git` сжат до 295 MiB.
-- IPset-база 0.14: `lists/ipset-all.txt.gz` заменена на свежий Flowseal PR #19737 list — 34859 CIDR (27201 v4 + 7658 v6), включая AS396982 Google Cloud; ранее 26441 CIDR. Включается отдельно через «Общий IP-обход».
-- `hosts.txt`: GitHub-fix переведён со старого Fastly-пина `151.101.66.132` (2026-08-30) на актуальный GitHub anycast `185.199.108.133` (2026-12-21, по публичному DNS); системный hosts перенаправлен, DNS-кэш сброшен, закреплено тестом.
-- Надёжность in-app обновлений (0.14+): self-update bat сбрасывает `PYINSTALLER_RESET_ENVIRONMENT=1` (PyInstaller ≥6.9 иначе переиспользует старую `_MEI` → `Failed to load Python DLL`); перед обновлением пишется `updates/pending_update.json` (профиль + состояние обхода), служба и controller останавливаются, WinDivert выгружается **всегда** (не только при смене файлов), после рестарта `finish_update_restore()` восстанавливает профиль и запускает службу с новыми args (или controller), при сбое журнал остаётся для повтора. В `_ensure_data_dir` добавлена безусловная выгрузка драйвера.
+- **winws2 1.0.9.** Движок обновлён с 1.0.8: штатный `wssize_fixer`, `--interpreter`, подстановка отрицательной длины `-#`, фильтр по процессам `applist` и обновлённый `standard_success_detector`. Штатные Lua-файлы синхронизированы с 1.0.9; `wssize-compensate.lua` и `zapret-custom.lua` сохранены.
+- **YouTube: диагностика обрывов (эксперимент, opt-in).** Новый переключатель в «Параметрах запуска» (по умолчанию выключен) пишет локальный лог `logs\youtube_stall_watch\stall_watch.log`: только YouTube-домены; host, IP, фазы (ClientHello/ServerHello, QUIC Initial, first_data), байты, паузы, RST/FIN. Входящий 443 захватывается по 78 IPv4-префиксам (74 из goog.json + 4 локально наблюдаемых GGC-префикса), без глобального перехвата; в лог попадают только YouTube-домены. Это сбор данных для разбора редких обрывов, а не фикс и не ускорение; лог никуда не отправляется автоматически. После включения перезапустите обход.
+- **YouTube WS: `wssize_fixer` по умолчанию.** Для «YouTube TCP-сегмента» теперь используется штатный `wssize_fixer` 1.0.9 вместо вендоренного `wssize_compensate` (как в Flowseal main после 25e5ea9). Старый режим остался явным opt-out (`youtube_ws_fixer=false`). Сам сегмент по-прежнему выключен по умолчанию; A/B-выигрыш не доказан.
+- **Честная подсказка про QUIC.** В интерфейсе и README явно сказано: TCP-сегмент — дополнение к QUIC, а не замена; универсального решения для проблемного QUIC-пути пока нет. Добавлена ссылка на «Проверка системы → QUIC в вашем браузере» и рекомендация собрать отчёт, если ничего не помогло.
+- **Надёжнее обновление из приложения (для 0.14+).** Перед апдейтом сохраняется профиль и состояние обхода (`updates/pending_update.json`), служба и controller останавливаются, WinDivert выгружается всегда. После рестарта `finish_update_restore()` восстанавливает профиль и запускает службу с новыми аргументами; при ошибке журнал остаётся для повтора.
+- **Исправлен рестарт EXE после обновления.** В генерируемом `_update_self.bat` добавлен `PYINSTALLER_RESET_ENVIRONMENT=1` — PyInstaller ≥6.9 больше не переиспользует окружение `_MEIPASS2` старого процесса (ошибка `Failed to load Python DLL`).
+- **Свежий ipset-лист.** `lists/ipset-all.txt.gz` обновлён до списка из Flowseal PR #19737: **34 859 CIDR** (27 201 IPv4 + 7 658 IPv6), включая AS396982 Google Cloud; было 26 441 IPv4. Список работает только при включённом «Общем IP-обходе».
+- **Проверка совместимости движка и Lua.** Версия winws2, `lua_compat_ver`, SHA-256 и наличие обязательных Lua показываются в `/api/app-info`, «О программе» и диагностике. Пустой `lua_compat_ver` больше не считается совместимым; `ws_fixer` на неподходящем движке блокируется.
+
+### Улучшено
+
+- **Auto preset:** в общий HTTP-профиль добавлен `http_reply` в `--payload`, чтобы `standard_success_detector` 1.0.9 действительно видел HTTP-ответ и корректно срабатывал.
+- **Тестер:** флаги YouTube WS (`youtube_ws_segment` / `youtube_ws_fixer`) теперь доходят до всех под-прогонов — CDN-верификации, blob probe, recheck и full analysis.
+- **YouTube WS launcher:** `--wf-tcp-empty` и `--ipcache-hostname` в раздельной форме удаляются вместе со значением; в «О программе» показывается `engine_sha256`.
+- **GitHub/hosts:** GitHub-пин в `hosts.txt` обновлён со старого `151.101.66.132` до `185.199.108.133` (публичный DNS GitHub); дата hosts — 2026-12-21. `hosts.txt` приведён к CRLF.
+- **Данные и подсказки:** `list-cdn-fix.txt` больше не считается bundled-списком; `blobs/README.txt` переписан по фактическому инвентарю; lite README уточняет сохранение `games.json` и пользовательских списков при ручном обновлении.
+- **WebView2:** требуется Runtime ≥105, выбирается самый новый установленный; добавлено устойчивое определение версии и fallback на Edge/Chrome.
+- **Игры:** добавлены выключенными по умолчанию GTA V (Rockstar), GTA5RP, Majestic RP, RAGE MP (общий), Radmir RP, AMIGO RP.
+
+- **Release-инфраструктура:** в манифесте 0.14 `release.json.artifacts[].file` — pretty-имя GitHub-ассета, `canonical_file` — каноническое имя для `Windows build`/jsDelivr; release gate проверяет оба. Sidecar `.sha256` — без повторного `.zip`; 0.13-манифест не меняется.
+- **Проверки:** `pytest.ini` ограничивает bare-запуск безопасными каталогами (`tests`, `tools/security`; `_analysis` исключён); `check_arg_file` сравнивает весь вывод dry-run, CI запускает `--quoting`; `args_golden` покрывает WS legacy/fixer; добавлены тест TLS-записей и регрессии на проброс WS-флагов. На релизном HEAD: **612 passed + 47 security**, остальные гейты зелёные.
+- **Внутренняя чистка:** классификаторы пути установки и места запуска вынесены из `main.py` и `diagnostics.py` в `core/path_checks.py` (поведение не меняется; 7 тестов).
+
+### Исправлено
+
+- **Совместимость YouTube WS с winws2 1.0.9:** собственный `--wf-raw-filter` больше не добавляется — 1.0.9 объединяет его с базовым фильтром по AND.
+- **In-app update:** безусловная выгрузка WinDivert перед копированием данных также в `_ensure_data_dir`; остановка службы/контроллера и восстановление состояния после рестарта покрыты тестами.
+- **Engine guard:** `winws2.exe` ищется и в `bin/`, и в корне (как в контроллере); `REQUIRED_LUA` дополнен `zapret-custom.lua`, `wssize-compensate.lua` и `stall_watch.lua`; `ws_fixer` в тестере блокируется на несовместимом движке.
+- **Discord/hosts:** восстановление пользовательских hosts и NRPT при отключении Discord-фикса; корректный откат при ошибках.
+- **Диагностика YouTube:** HTTP/TLS-ответ больше не считается доказательством работающего видео; доля QUIC показывается только при наличии медиа-байтов; паузы исключены из подсчёта обрывов.
+- **YouTube WS:** захват входящего TCP для legacy-компенсации; слияние 443 с существующими inbound-портами; проброс WS-флага в CDN A/B.
+- **DNS/отчёт:** ожидание in-flight resolve; корректный разбор IPv6 и continuation в отчёте.
+- **Self-update:** завершается только свой PID; portable-обновление из source checkout отклоняется; Lite сверяется с опубликованным манифестом.
+- **Списки:** исключены Steam-контент и статические CDN; закреплён рабочий IP для YouTube thumbnail; списки в CP1251 сохраняются без порчи.
+- **Тестовая изоляция:** pytest больше не пишет в repo `logs/zapret2.log`; bare-запуск ограничен безопасными каталогами.
+- **Lite:** `start-*-youtube-ws.bat` и `service-install-youtube-ws.bat` теперь собираются со stock `wssize_fixer`, как и GUI по умолчанию (раньше в lite молча оставался legacy `wssize_compensate`).
+- **YouTube WS UI:** переключатели сегмента и режима (stock/legacy) теперь сохраняются сразу при изменении.
+- **Проверка имён Lua:** статическая проверка `--lua-desync` больше не блокирует функции, зарегистрированные динамически в пользовательском Lua (при динамической регистрации проверка fail-open).
+
+---
+
+### Важно
+
+- **QUIC-путь не решён.** YouTube TCP-сегмент не лечит проблемный QUIC и не заменяет его; на проблемных сетях видео идёт только по QUIC. Если QUIC включён, а ролик всё равно не грузится — включите сегмент и перезапустите обход; если не помогло, соберите отчёт в карточке YouTube.
+- **Диагностика обрывов** — эксперимент и сбор данных, а не обещание фикса. Лог локальный, содержит домены и IP посещённых YouTube-узлов; не отправляйте его публично без необходимости.
+- **Обновление с 0.13:** автоматическое обновление EXE из 0.13 может не сработать (старый updater внутри 0.13 ещё не содержит исправлений). Для перехода на 0.14 лучше скачать новый архив вручную. Исправления self-update рассчитаны на 0.14 и последующие версии.
+- **A/B для ipset-списка не проводился.** Новый `ipset-all` — свежий внешний список «как есть»; он выключен по умолчанию и применяется только при включённом «Общем IP-обходе».
+- **A/B-выигрыш `wssize_fixer` не доказан.** Переход на stock-режим — выбор в пользу штатного механизма 1.0.9 и Flowseal main; legacy `wssize_compensate` остаётся доступен.
+- **Пользовательские файлы:** `games.json`, `lists/*-user*.txt`, `zapret2_config.json`, `presets/custom.txt` не перезаписываются обновлением.
+- **Зеркало jsDelivr:** portable и lite доступны; полный exe-архив больше лимита зеркала 20 MB — GitHub остаётся основным источником.
 
 ## Pre-Release 0.13 (2026-11-30) — YouTube-сегмент и QUIC-диагностика
 

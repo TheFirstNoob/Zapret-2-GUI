@@ -5,8 +5,10 @@ GOOGLE_IPV4_RANGES: prioritised subset (74) of published goog.json snapshot
 the final chosen set (74 Google + 4 GGC = 78 ranges) opens with WinDivert err 0.
 Tests with google-only ranges: 80 OK, 85 -> ERROR_INVALID_PARAMETER 87.
 Kept first: known googlevideo prefixes, then Google ranges in order.
-EXTRA_GGC_IPV4_RANGES: observed local GGC prefixes (best-effort).
-Only these IPs are added to the WinDivert inbound 443 rule; other sites are not captured.
+EXTRA_GGC_IPV4_RANGES: observed local GGC prefixes (best-effort). These
+prefixes are ISP-hosted and may cover address space broader than Google's
+own ranges; the Lua observer logs only YouTube hostnames, other flows from
+these prefixes are ignored and not written to the log.
 """
 from __future__ import annotations
 
@@ -96,7 +98,8 @@ EXTRA_GGC_IPV4_RANGES = (
 
 
 def build_win_divert_raw_part() -> str:
-    """WinDivert `--wf-raw-part` for inbound 443 from Google/YouTube-related IPv4 only."""
+    """WinDivert `--wf-raw-part` for inbound 443 from the goog.json subset and
+    observed local GGC prefixes (78 ranges total)."""
     import ipaddress
     nets = [ipaddress.ip_network(c) for c in (GOOGLE_IPV4_RANGES + EXTRA_GGC_IPV4_RANGES)]
     conds = []
