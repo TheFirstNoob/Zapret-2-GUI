@@ -26,6 +26,9 @@
 - [`EXPERIMENT_PROTOCOL.md`](EXPERIMENT_PROTOCOL.md) — как планировать пробы и какие метрики писать, чтобы не спутать флак с эффектом.
 - [`probes/`](probes/) — пассивные observer-черновики: `phase_trace.lua`, `quic_phase_shadow.lua` (из SOL) и `stall_watch.lua` (наш полный наблюдатель с ловлей mid-roll `data_gap`). Не подключены, live не проверялись.
 
+- [`reviews/2027-01-01-breakerofcode73-lua/`](reviews/2027-01-01-breakerofcode73-lua/) — внешний аудит `Breakerofcode73/Lua` (31 файл, 01.01.2027): что рабочий, что мусор.
+- [`external/breakerofcode73/`](external/breakerofcode73/) — аннотированные lab-копии полезных генераторов (`tls_gen_legacy`, `tls_gen_v2`, `tls_keys`, `quic_gen`, `udp_gen`); в 0.14/default не подключены.
+
 ## Важный контекст 22:35 (CDN/TSPU)
 
 - Пойманный 22:35 stall — не окно: handshake не получал ServerHello, QUIC Initial тоже без ответа. Подробности: [`experiments/2026-12-24-2235-ip-block.md`](experiments/2026-12-24-2235-ip-block.md).
