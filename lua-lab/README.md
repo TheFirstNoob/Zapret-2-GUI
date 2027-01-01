@@ -24,6 +24,7 @@
 - [`HYPOTHESES.md`](HYPOTHESES.md) — идеи из отчётов SOL/DeepSeek 30.11.2026, наши прежние находки и новые направления, с приоритетом.
 - [`MEASUREMENT_PLAN.md`](MEASUREMENT_PLAN.md) — event-driven black box вместо 3-часового мониторинга.
 - [`EXPERIMENT_PROTOCOL.md`](EXPERIMENT_PROTOCOL.md) — как планировать пробы и какие метрики писать, чтобы не спутать флак с эффектом.
+- [`EVIDENCE-GATES.md`](EVIDENCE-GATES.md) — ворота G0–G5: когда идею вообще тестировать, а когда сразу в backlog; примеры PR #399, tls_gen, wssize.
 - [`probes/`](probes/) — пассивные observer-черновики: `phase_trace.lua`, `quic_phase_shadow.lua` (из SOL) и `stall_watch.lua` (наш полный наблюдатель с ловлей mid-roll `data_gap`). Не подключены, live не проверялись.
 
 - [`reviews/2027-01-01-breakerofcode73-lua/`](reviews/2027-01-01-breakerofcode73-lua/) — внешний аудит `Breakerofcode73/Lua` (31 файл, 01.01.2027): что рабочий, что мусор.

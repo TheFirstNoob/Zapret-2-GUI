@@ -7,7 +7,7 @@
 - `wssize` legacy (`wssize_compensate` + `wssize:wsize=1:scale=1`) и `wssize_fixer` 1.0.9; CUA-сравнение на 360p — паритет, устойчивого выигрыша не показано; `youtube_ws_fixer` сейчас default true, но сегмент выключен (`youtube_ws_segment=false`).
 - `wssize-retry.lua` (`wssize_first_retry`) — в старом scratch-тесте пользы не показал, риск активного RST; `quic-upgrade.lua` — без пользы в старом scratch-тесте.
 - 16.12: CUA-замер реального Edge — 17/18 googlevideo-ресурсов h3, WS выключен; QUIC обязателен для результата; WS-сегмент — TCP/443-дополнение, не лечение QUIC.
-- `rxdesync` из PR #399 — идея временного окна без понижения Window Scale; на 24.12 не принят upstream, bol-van сказал «перепишу сам, если сработает». Ветка отдельная.
+- `rxdesync` (PR #399) — **закрыт 01.01.2027 без merge**. bol-van проверил: `window_guard` не прячет 3 байта `16 03 [1-3]` при штатном scale 8–10 (`th_win=1` → 256–1024 B, а нужно ≤2 B); `zwp_split` (`th_win=0`) на Linux-серверах (включая Google) упирается в zero-byte TCP persist probe, 1-байтовый ZWP был только у Windows-стека. Не повторять.
 
 ## Tier 0 — наблюдение (пакет не меняем)
 
@@ -26,7 +26,7 @@
 | A2 | `semantic_split` — резать ClientHello по границе SNI/расширения, а не по `midsld` | DeepSeek wave2 | Один TLS-поток; сверить seq/серверный сертификат/20 проб |
 | A3 | `adaptive_fake` — эскалация варианта fake после RTO/повтора | DeepSeek wave2 | Сначала DLOG повторов; вариант переключать только после N |
 | A4 | `wssize_fixer` / legacy — параметры `wsize`, `scale`, cutoff; сравнить с новым `wssize_compensate` Flowseal (C1) | наш 16.12 + старые волны | Только если O1 указывает на CH/ServerHello/окно; A/B один параметр |
-| A5 | `window_guard` / `zwp_split` (PR #399) — временное окно без понижения scale, cutoff после handshake | PR #399 | Только после отдельного ревью/адаптации; `zwp_split` — 300+ мс, таймаут не активный |
+| A5 | ~~`window_guard` / `zwp_split` (PR #399)~~ — **REJECTED 01.01.2027** | PR #399 closed (unmerged) | Не тестировать: window_guard не обходит scale; zwp_split не работает с Linux zero-byte persist probe |
 | A6 | Выбирать `wssize` только для TCP-потоков с признаками проблемы (размер CH/поведение); default-ветку не трогать | синтез | Сначала O1/A1; без условия не включать |
 
 ## Tier 2 — активные Lua-механики (риск выше)
@@ -40,6 +40,8 @@
 | B5 | Своя Lua-логика окна (например, только на SYN и до ServerHello, затем отпускать окно) | PR #399 / наш анализ | Сложность state machine; возможны stall/retrans; не для default |
 
 ## Что нужно проверить первым
+
+> Перед тестом любого пункта — [EVIDENCE-GATES.md](EVIDENCE-GATES.md): кейс → проверка на бумаге/prior art → измеримый прогноз → мини-опыт → подтверждение. Без воспроизводимого кейса пункт остаётся в backlog.
 
 1. O1/O2 + O4. Без фазовой картины не выбирать активную стратегию.
 2. Если CH/ServerHello: A1/A2/A4. Если QUIC: O2, затем B4/B2. Если середина потока: B1.

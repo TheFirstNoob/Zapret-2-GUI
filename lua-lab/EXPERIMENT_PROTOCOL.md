@@ -1,3 +1,5 @@
+> **Перед циклом ниже:** пройди [EVIDENCE-GATES.md](EVIDENCE-GATES.md). Нет воспроизводимого кейса/измеримого прогноза — опыт не начинаем.
+
 # Experiment protocol — Lua Lab
 
 ## Цикл
